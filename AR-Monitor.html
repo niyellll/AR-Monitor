@@ -1,11 +1,19 @@
 <!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AR Monitor</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f3f6f8;color:#14272c;font:16px system-ui,sans-serif}button,input,select{font:inherit}button,select{cursor:pointer}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #00a887;outline-offset:3px}.wrap{max-width:1320px;margin:auto;padding:0 36px}.top{background:#102d35;color:#fff}.top .wrap{height:62px;display:flex;align-items:center;justify-content:space-between;gap:16px}.brand{display:flex;align-items:center;gap:12px;font-weight:760}.mark{display:grid;place-items:center;background:#2ce4b4;color:#102d35;width:32px;height:32px;border-radius:9px;font-size:13px}.top small{color:#a9c7ca}.hero{background:#163943;color:white;padding:34px 0 64px}.hero .wrap{display:flex;justify-content:space-between;align-items:end;gap:20px}.hero h1{margin:0 0 8px;font-size:clamp(31px,4vw,52px);letter-spacing:-.055em;line-height:1.07}.hero p{color:#c0d6d9;margin:0}.main{margin-top:-32px;padding-bottom:36px}.panel{background:white;border:1px solid #dce5e8;border-radius:15px;box-shadow:0 3px 12px #16394308}.controls{padding:18px 20px;display:grid;grid-template-columns:1.15fr 1fr 1fr auto;align-items:end;gap:14px}.field{display:grid;gap:7px;min-width:0}.field label{font-size:14px;font-weight:700}.field select{appearance:none;background:white;padding:10px 34px 10px 12px;border:1px solid #bdced2;border-radius:8px;width:100%;color:inherit;min-height:44px}.select{position:relative}.select:after{content:'⌄';position:absolute;right:13px;top:8px;pointer-events:none}.source{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:11px 12px;background:#edf5f4;border-radius:8px}.actions{display:flex;gap:8px;flex-wrap:wrap}.btn{display:inline-flex;align-items:center;justify-content:center;padding:10px 14px;border-radius:8px;border:1px solid #c1d0d3;background:white;color:#173c43;text-decoration:none;font-weight:700;font-size:14px;min-height:44px}.primary{background:#23d5a5;border-color:#23d5a5;color:#102d35}.hero .btn:not(.primary){background:transparent;border-color:#759498;color:white}.status{font-size:14px;color:#4a656c;margin:10px 0 0;min-height:20px}.status.error{color:#a12926}.section{margin-top:23px}.heading{display:flex;align-items:end;justify-content:space-between;gap:10px;margin-bottom:11px}.heading h2{font-size:22px;letter-spacing:-.025em;margin:0}.heading small,.muted{color:#506a70;font-size:14px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}.card{padding:16px 18px;border-top:3px solid #14a986;min-width:0}.card .rank{font-size:14px;color:#007960;font-weight:750}.card h3{margin:8px 0 5px;font-size:17px;overflow-wrap:anywhere}.card strong{font-size:clamp(22px,3vw,32px);letter-spacing:-.045em;overflow-wrap:anywhere}.card p{margin:7px 0 0}.scroll{overflow:auto;max-height:420px}table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px}th,td{text-align:left;padding:12px 15px;border-bottom:1px solid #e7eef0}th{background:#eaf1f3;font-weight:750;position:sticky;top:0}td:nth-child(n+4),th:nth-child(n+4){text-align:right;font-variant-numeric:tabular-nums}tbody tr:nth-child(even){background:#f8fafb}.empty{padding:22px}.foot{margin-top:13px}@media(max-width:850px){.controls{grid-template-columns:1fr 1fr}.hero .wrap{align-items:start;flex-direction:column}}@media(max-width:580px){.wrap{padding-left:16px;padding-right:16px}.controls,.cards{grid-template-columns:1fr}.heading{align-items:start;flex-direction:column}.top small{display:none}}
+.sales-picker{position:relative}
+.sales-picker input{background:white;padding:10px 12px;border:1px solid #bdced2;border-radius:8px;width:100%;color:inherit;min-height:44px}
+.sales-picker input:focus-visible{outline:3px solid #00a887;outline-offset:3px}
+.sales-options{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:2;max-height:220px;overflow:auto;margin:0;padding:4px;list-style:none;background:white;border:1px solid #bdced2;border-radius:8px;box-shadow:0 4px 12px #16394320}
+.sales-options li,.sales-empty{padding:8px 10px}
+.sales-options [role=option]{cursor:pointer;border-radius:5px}
+.sales-options [role=option]:hover,.sales-options [aria-selected=true]{background:#edf5f4}
+.sales-empty{color:#4b6268}
 </style></head><body>
 <header class="top"><div class="wrap"><div class="brand"><span class="mark">AR</span> AR Monitor</div><small>Monitoring piutang penjualan</small></div></header>
 <div class="hero"><div class="wrap"><div><h1>Piutang salesman</h1><p>Pantau umur piutang dan tentukan prioritas penagihan.</p></div><div class="actions"><button id="template" class="btn">Unduh template</button><button id="upload" class="btn primary">Unggah Excel</button><input id="file" type="file" accept=".xlsx" hidden></div></div></div>
 <main class="wrap main">
-<div class="panel controls"><div class="field"><label>Sumber data</label><div class="source" id="source"></div></div><div class="field"><label for="branch">Kode cabang</label><div class="select"><select id="branch"></select></div></div><div class="field"><label for="sales">Kode SLS/SR</label><div class="select"><select id="sales"></select></div></div><button id="demo" class="btn">Data contoh</button></div>
+<div class="panel controls"><div class="field"><label>Sumber data</label><div class="source" id="source"></div></div><div class="field"><label for="branch">Kode cabang</label><div class="select"><select id="branch"></select></div></div><div class="field"><label for="sales">Kode SLS/SR</label><div class="sales-picker"><input id="sales" type="text" role="combobox" aria-autocomplete="list" aria-controls="sales-options" aria-expanded="false" autocomplete="off" spellcheck="false" placeholder="Ketik kode SLS/SR"><ul id="sales-options" class="sales-options" role="listbox" aria-label="Kode SLS/SR" hidden></ul></div></div><button id="demo" class="btn">Data contoh</button></div>
 <p id="status" class="status" role="status" aria-live="polite"></p>
 <section class="section"><div class="heading"><h2>Prioritas penagihan</h2><small>3 saldo akhir terbesar</small></div><div class="cards" id="cards"></div></section>
 <section class="section summary panel" aria-label="Ringkasan laporan"><div><div class="muted">Amount akhir · sisa AR</div><strong id="amount-final" aria-live="polite"></strong></div><div class="actions"><button class="btn export pdf" id="export-pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 21h12a2 2 0 0 0 2-2V8l-5-5H7a2 2 0 0 0-2 2v3m10-5v5h5"/><rect x="2" y="10" width="15" height="8" rx="2"/><text x="4" y="15.8" fill="currentColor" stroke="none" font-size="5.4" font-weight="800">PDF</text></svg> PDF</button><button class="btn export excel" id="export-excel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="9" y="4" width="12" height="16" rx="2"/><path d="M13 8h8m-8 4h8m-8 4h8m-4-12v16"/><rect x="2" y="7" width="11" height="11" rx="2" fill="currentColor"/><path d="m5 10 5 5m0-5-5 5" stroke="white"/></svg> Excel</button></div></section>
@@ -563,10 +571,10 @@ function exportValues(row, formatMoney = n => n) {
 }
 function exportReport(type) {
   try {
-    const {table, total} = report(data,branch.value,sales.value);
+    const {table, total} = report(data,branch.value,selectedSales);
     const safe = value => value.replace(/[^\p{L}\p{N}_-]+/gu,'_');
-    const filename = ['AR',safe(branch.value),safe(sales.value)].join('-');
-    const context = [['Cabang',branch.value],['SLS/SR',sales.value]];
+    const filename = ['AR',safe(branch.value),safe(selectedSales)].join('-');
+    const context = [['Cabang',branch.value],['SLS/SR',selectedSales]];
     if (type === 'xlsx') {
       const sheet = XLSX.utils.aoa_to_sheet([
         ['Laporan AR Salesman'], ...context, ['AMOUNT AKHIR',total], [],
@@ -618,16 +626,23 @@ const format = new Intl.NumberFormat('id-ID', {maximumFractionDigits:20});
 const money = n => 'Rp ' + format.format(n);
 const demo = example.map(values => Object.fromEntries(fields.map((field,i) => [field,values[i]])));
 let data = [];
+const salesOptions = byId('sales-options');
+let salesCodes = [];
+let selectedSales = '';
+let activeSalesOption = -1;
 function element(tag, content, css) {
   const node = document.createElement(tag);
   node.textContent = content;
   if (css) node.className = css;
   return node;
 }
-function options(select, values) {
+function sortedCodes(values) {
   const distinct = new Map();
   for (const value of values) if (!distinct.has(key(value))) distinct.set(key(value), value);
-  select.replaceChildren(...Array.from(distinct.values()).sort((a,b) => a.localeCompare(b,'id')).map(value => element('option',value)));
+  return Array.from(distinct.values()).sort((a,b) => a.localeCompare(b,'id'));
+}
+function options(select, values) {
+  select.replaceChildren(...sortedCodes(values).map(value => element('option',value)));
 }
 function message(content, error = false) {
   status.textContent = content;
@@ -641,12 +656,49 @@ function setData(rows, name, info) {
   updateSales();
   message(info);
 }
+function closeSalesOptions() {
+  salesOptions.hidden = true;
+  sales.setAttribute('aria-expanded','false');
+  sales.removeAttribute('aria-activedescendant');
+  activeSalesOption = -1;
+}
 function updateSales() {
-  options(sales, data.filter(row => key(row.CABANG) === key(branch.value)).map(row => row.SLS));
+  salesCodes = sortedCodes(data.filter(row => key(row.CABANG) === key(branch.value)).map(row => row.SLS));
+  selectedSales = salesCodes[0] ?? '';
+  sales.value = selectedSales;
+  sales.disabled = salesCodes.length === 0;
+  closeSalesOptions();
+  render();
+}
+function showSalesMatches(query) {
+  const matches = salesCodes.filter(code => key(code).includes(key(query)));
+  const items = matches.map((code, index) => {
+    const item = element('li',code);
+    item.id = 'sales-option-' + index;
+    item.setAttribute('role','option');
+    item.setAttribute('aria-selected','false');
+    return item;
+  });
+  if (!items.length) {
+    const empty = element('li','Kode tidak ditemukan','sales-empty');
+    empty.setAttribute('role','presentation');
+    items.push(empty);
+  }
+  salesOptions.replaceChildren(...items);
+  activeSalesOption = -1;
+  sales.removeAttribute('aria-activedescendant');
+  salesOptions.hidden = false;
+  sales.setAttribute('aria-expanded','true');
+}
+function chooseSales(code) {
+  selectedSales = code;
+  sales.value = code;
+  closeSalesOptions();
+  shown = 200;
   render();
 }
 function render() {
-  const {table, highlights, total} = report(data,branch.value,sales.value);
+  const {table, highlights, total} = report(data,branch.value,selectedSales);
   byId('amount-final').textContent = money(total);
   byId('count').textContent = format.format(table.length) + ' baris · AGE tertinggi dulu';
   byId('rows').replaceChildren(...table.slice(0,shown).map((row,trIndex) => {
@@ -730,7 +782,43 @@ more.style.display = '';
 let shown = 200;
 more.addEventListener('click', () => { shown += 200; render(); });
 branch.addEventListener('change', () => { shown = 200; updateSales(); });
-sales.addEventListener('change', () => { shown = 200; render(); });
+sales.addEventListener('focus', () => sales.select());
+sales.addEventListener('input', () => showSalesMatches(sales.value));
+sales.addEventListener('blur', () => {
+  sales.value = selectedSales;
+  closeSalesOptions();
+});
+salesOptions.addEventListener('mousedown', event => event.preventDefault());
+salesOptions.addEventListener('click', event => {
+  if (event.target.matches('[role="option"]')) chooseSales(event.target.textContent);
+});
+sales.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !salesOptions.hidden) {
+    event.preventDefault();
+    sales.value = selectedSales;
+    sales.select();
+    closeSalesOptions();
+  } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    if (salesOptions.hidden) showSalesMatches('');
+    const items = salesOptions.querySelectorAll('[role="option"]');
+    if (!items.length) return;
+    items[activeSalesOption]?.setAttribute('aria-selected','false');
+    const next = event.key === 'ArrowDown' ? activeSalesOption + 1 : activeSalesOption - 1;
+    activeSalesOption = next < 0 ? items.length - 1 : next % items.length;
+    const item = items[activeSalesOption];
+    item.setAttribute('aria-selected','true');
+    sales.setAttribute('aria-activedescendant',item.id);
+    item.scrollIntoView({block:'nearest'});
+  } else if (event.key === 'Enter' && !salesOptions.hidden) {
+    event.preventDefault();
+    const items = salesOptions.querySelectorAll('[role="option"]');
+    const code = items[activeSalesOption]?.textContent
+      ?? salesCodes.find(code => key(code) === key(sales.value))
+      ?? (items.length === 1 ? items[0].textContent : undefined);
+    if (code !== undefined) chooseSales(code);
+  }
+});
 function reset() { shown = 200; setData(demo.map(row => ({...row})),'Data contoh','Data simulasi aktif. Unggah Excel untuk memantau data Anda.'); }
 byId('demo').addEventListener('click',reset);
 byId('upload').addEventListener('click',() => byId('file').click());
