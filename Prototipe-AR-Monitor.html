@@ -1,0 +1,150 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prototipe AR Monitor</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f8;color:#14272c;font:16px system-ui,sans-serif}button,input,select{font:inherit}button,select{cursor:pointer}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #00a887;outline-offset:3px}.wrap{max-width:1320px;margin:auto;padding:0 36px}.top{background:#102d35;color:#fff}.top .wrap{height:62px;display:flex;align-items:center;justify-content:space-between;gap:16px}.brand{display:flex;align-items:center;gap:12px;font-weight:760}.mark{display:grid;place-items:center;background:#2ce4b4;color:#102d35;width:32px;height:32px;border-radius:9px;font-size:13px}.top small{color:#a9c7ca}.hero{background:#163943;color:white;padding:34px 0 64px}.hero .wrap{display:flex;justify-content:space-between;align-items:end;gap:20px}.hero h1{margin:0 0 8px;font-size:clamp(31px,4vw,52px);letter-spacing:-.055em;line-height:1.07}.hero p{color:#c0d6d9;margin:0}.main{margin-top:-32px;padding-bottom:36px}.panel{background:white;border:1px solid #dce5e8;border-radius:15px;box-shadow:0 3px 12px #16394308}.controls{padding:18px 20px;display:grid;grid-template-columns:1.15fr 1fr 1fr auto;align-items:end;gap:14px}.field{display:grid;gap:7px;min-width:0}.field label{font-size:14px;font-weight:700}.field select{appearance:none;background:white;padding:10px 34px 10px 12px;border:1px solid #bdced2;border-radius:8px;width:100%;color:inherit;min-height:44px}.select{position:relative}.select:after{content:'⌄';position:absolute;right:13px;top:8px;pointer-events:none}.source{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:11px 12px;background:#edf5f4;border-radius:8px}.actions{display:flex;gap:8px;flex-wrap:wrap}.btn{display:inline-flex;align-items:center;justify-content:center;padding:10px 14px;border-radius:8px;border:1px solid #c1d0d3;background:white;color:#173c43;text-decoration:none;font-weight:700;font-size:14px;min-height:44px}.primary{background:#23d5a5;border-color:#23d5a5;color:#102d35}.hero .btn:not(.primary){background:transparent;border-color:#759498;color:white}.status{font-size:14px;color:#4a656c;margin:10px 0 0;min-height:20px}.status.error{color:#a12926}.section{margin-top:23px}.heading{display:flex;align-items:end;justify-content:space-between;gap:10px;margin-bottom:11px}.heading h2{font-size:22px;letter-spacing:-.025em;margin:0}.heading small,.muted{color:#506a70;font-size:14px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}.card{padding:16px 18px;border-top:3px solid #14a986;min-width:0}.card .rank{font-size:14px;color:#007960;font-weight:750}.card h3{margin:8px 0 5px;font-size:17px;overflow-wrap:anywhere}.card strong{font-size:clamp(22px,3vw,32px);letter-spacing:-.045em;overflow-wrap:anywhere}.card p{margin:7px 0 0}.scroll{overflow:auto;max-height:420px}table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px}th,td{text-align:left;padding:12px 15px;border-bottom:1px solid #e7eef0}th{background:#eaf1f3;font-weight:750;position:sticky;top:0}td:nth-child(n+4),th:nth-child(n+4){text-align:right;font-variant-numeric:tabular-nums}tbody tr:nth-child(even){background:#f8fafb}.empty{padding:22px}.foot{margin-top:13px}@media(max-width:850px){.controls{grid-template-columns:1fr 1fr}.hero .wrap{align-items:start;flex-direction:column}}@media(max-width:580px){.wrap{padding-left:16px;padding-right:16px}.controls,.cards{grid-template-columns:1fr}.heading{align-items:start;flex-direction:column}.top small{display:none}}
+</style></head><body>
+<header class="top"><div class="wrap"><div class="brand"><span class="mark">AR</span> AR Monitor</div><small>Prototipe interaktif</small></div></header>
+<div class="hero"><div class="wrap"><div><h1>Piutang salesman</h1><p>Pantau umur piutang dan tentukan prioritas penagihan.</p></div><div class="actions"><button id="template" class="btn" disabled>Unduh template</button><button id="upload" class="btn primary" disabled>Unggah Excel</button><input id="file" type="file" accept=".xlsx" hidden></div></div></div>
+<main class="wrap main">
+<div class="panel controls"><div class="field"><label>Sumber data</label><div class="source" id="source"></div></div><div class="field"><label for="branch">Kode cabang</label><div class="select"><select id="branch"></select></div></div><div class="field"><label for="sales">Kode SLS/SR</label><div class="select"><select id="sales"></select></div></div><button id="demo" class="btn">Data contoh</button></div>
+<p id="status" class="status" role="status" aria-live="polite"></p>
+<section class="section"><div class="heading"><h2>Prioritas penagihan</h2><small>3 BALANCE terbesar</small></div><div class="cards" id="cards"></div></section>
+<section class="section"><div class="heading"><h2>Daftar piutang</h2><small id="count"></small></div><div class="panel scroll"><table aria-label="Daftar AR salesman"><thead><tr><th>SLS</th><th>SLSNAME</th><th>CUSTNAME</th><th aria-sort="descending">AGE ↓</th><th>AMOUNT</th><th>BALANCE</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<p class="muted foot">Prototipe dengan data simulasi. Coba ganti kode cabang atau kode SLS/SR.</p>
+</main>
+<style>button:disabled{opacity:.55;cursor:default}</style>
+<script>
+const fields = ['CABANG','SLS','SLSNAME','CUSTNAME','AGE','AMOUNT','BALANCE'];
+const labels = {CABANG:['CABANG','KODECABANG','BRANCH','BRANCHCODE','KODEBRANCH','KDCABANG'], SLS:['SLS','SR','SLSSR','KODESLS','KODESR','SALESMANCODE'], SLSNAME:['SLSNAME','SRNAME','SALESMANNAME','NAMASALESMAN'], CUSTNAME:['CUSTNAME','CUSTOMERNAME','NAMACUSTOMER','NAMAPELANGGAN'], AGE:['AGE'], AMOUNT:['AMOUNT'], BALANCE:['BALANCE']};
+const clean = value => String(value ?? '').trim();
+const key = value => clean(value).toUpperCase();
+function readRows(grid) {
+  const columns = grid[0]?.map(cell => key(cell?.v).replace(/[^A-Z0-9]/g,'')) ?? [];
+  const positions = fields.map(field => columns.findIndex(column => labels[field].includes(column)));
+  const missing = fields.filter((_, i) => positions[i] < 0);
+  if (missing.length) throw Error('Kolom wajib belum ditemukan: ' + missing.join(', '));
+  const rows = [], errors = [];
+  grid.slice(1).forEach((cells, index) => {
+    if (!cells?.some(cell => clean(cell?.v))) return;
+    const values = positions.map(i => cells[i]);
+    const row = Object.fromEntries(fields.map((field, i) => {
+      const cell = values[i];
+      return [field, i < 4 ? clean(i < 2 ? cell?.w ?? cell?.v : cell?.v) : cell?.v];
+    }));
+    const invalid = fields.filter((field, i) => values[i]?.t === 'e' ||
+      (i < 4 ? !row[field] : !Number.isFinite(row[field]) || (field === 'AGE' && !Number.isInteger(row.AGE))));
+    if (invalid.length) errors.push('Baris ' + (index + 2) + ': ' + invalid.join(', '));
+    else rows.push(row);
+  });
+  if (errors.length) throw Error(errors.slice(0, 4).join(' · ') + (errors.length > 4 ? ' · Total ' + errors.length + ' baris bermasalah.' : ''));
+  if (!rows.length) throw Error('File belum berisi data AR.');
+  return rows;
+}
+function parseWorkbook(bytes) {
+  const book = XLSX.read(bytes, {type:'array', sheetRows:50002});
+  const sheet = book.Sheets[book.SheetNames.find(name => key(name) === 'AR') ?? book.SheetNames[0]];
+  if (!sheet?.['!ref']) throw Error('Sheet kosong.');
+  const end = XLSX.utils.decode_range(sheet['!ref']).e;
+  if (end.r > 50000 || end.c > 255) throw Error('Batas file adalah 50.000 baris data dan 256 kolom.');
+  const grid = Array.from({length:end.r + 1}, (_, r) =>
+    Array.from({length:end.c + 1}, (_, c) => sheet[XLSX.utils.encode_cell({r,c})]));
+  return readRows(grid);
+}
+function report(rows, branch, salesman) {
+  const matching = rows.filter(row => key(row.CABANG) === key(branch) && key(row.SLS) === key(salesman));
+  return {
+    table: matching.slice().sort((a,b) => b.AGE - a.AGE),
+    highlights: matching.filter(row => row.BALANCE > 0).sort((a,b) => b.BALANCE - a.BALANCE || b.AGE - a.AGE).slice(0,3)
+  };
+}
+
+</script>
+<script>
+const example = [["01", "0012", "Raka Pratama", "PT Bina Niaga", 110, 48000000, 12000000], ["01", "0012", "Raka Pratama", "CV Surya Pangan", 68, 115000000, 86500000], ["01", "0012", "Raka Pratama", "PT Mitra Sentosa", 48, 79000000, 64000000], ["01", "0012", "Raka Pratama", "CV Karya Makmur", 39, 34500000, 21000000], ["01", "0012", "Raka Pratama", "PT Nusa Distribusi", 22, 75000000, 64000000], ["01", "0012", "Raka Pratama", "UD Rukun Jaya", -7, 26000000, 18000000], ["01", "0024", "Maya Putri", "PT Cemerlang", 95, 75000000, 73500000], ["01", "0024", "Maya Putri", "CV Sentra Abadi", 18, 42500000, 36000000], ["02", "0012", "Raka Pratama", "PT Samudra Indah", 125, 130000000, 120000000], ["02", "0031", "Dimas Saputra", "PT Prima Karya", -5, 50000000, 44000000]];
+
+</script>
+<script>
+const byId = id => document.getElementById(id);
+const branch = byId('branch'), sales = byId('sales'), status = byId('status');
+const format = new Intl.NumberFormat('id-ID', {maximumFractionDigits:20});
+const money = n => 'Rp ' + format.format(n);
+const demo = example.map(values => Object.fromEntries(fields.map((field,i) => [field,values[i]])));
+let data = [];
+function element(tag, content, css) {
+  const node = document.createElement(tag);
+  node.textContent = content;
+  if (css) node.className = css;
+  return node;
+}
+function options(select, values) {
+  const distinct = new Map();
+  for (const value of values) if (!distinct.has(key(value))) distinct.set(key(value), value);
+  select.replaceChildren(...Array.from(distinct.values()).sort((a,b) => a.localeCompare(b,'id')).map(value => element('option',value)));
+}
+function message(content, error = false) {
+  status.textContent = content;
+  status.classList.toggle('error',error);
+}
+function setData(rows, name, info) {
+  data = rows;
+  byId('source').textContent = name;
+  byId('source').title = name;
+  options(branch, rows.map(row => row.CABANG));
+  updateSales();
+  message(info);
+}
+function updateSales() {
+  options(sales, data.filter(row => key(row.CABANG) === key(branch.value)).map(row => row.SLS));
+  render();
+}
+function render() {
+  const {table, highlights} = report(data,branch.value,sales.value);
+  byId('count').textContent = format.format(table.length) + ' baris · AGE tertinggi dulu';
+  byId('rows').replaceChildren(...table.slice(0,shown).map(row => {
+    const tr = element('tr','');
+    tr.append(...fields.slice(1).map(field => element('td', ['AMOUNT','BALANCE'].includes(field) ? money(row[field]) : String(row[field]))));
+    return tr;
+  }));
+  byId('more').hidden = table.length <= shown;
+  byId('cards').replaceChildren(...highlights.map((row,i) => {
+    const card = element('article','','panel card');
+    card.append(element('div','Prioritas ' + (i+1),'rank'),element('h3',row.CUSTNAME), element('strong',money(row.BALANCE)), element('p','AGE ' + row.AGE + ' hari','muted'));
+    return card;
+  }));
+  if (!highlights.length) byId('cards').append(element('p','Belum ada piutang dengan BALANCE positif.','panel empty'));
+}
+const more = element('button','Tampilkan 200 baris berikutnya','btn');
+more.id = 'more';
+document.querySelector('.scroll').after(more);
+more.style.marginTop = '10px';
+more.style.display = '';
+let shown = 200;
+more.addEventListener('click', () => { shown += 200; render(); });
+branch.addEventListener('change', () => { shown = 200; updateSales(); });
+sales.addEventListener('change', () => { shown = 200; render(); });
+function reset() { shown = 200; setData(demo,'Data contoh','Data simulasi aktif. Pilih cabang dan salesman untuk melihat perubahan hasil.'); }
+byId('demo').addEventListener('click',reset);
+byId('upload').addEventListener('click',() => byId('file').click());
+byId('file').addEventListener('change', async event => {
+  const input = event.target, file = input.files[0];
+  if (!file) return;
+  byId('upload').disabled = byId('demo').disabled = true;
+  try {
+    if (!/\.xlsx$/i.test(file.name)) throw Error('Pilih file Excel .xlsx.');
+    if (file.size > 15000000) throw Error('Batas ukuran file adalah 15 MB.');
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (bytes[0] !== 80 || bytes[1] !== 75) throw Error('File bukan workbook .xlsx yang valid.');
+    const rows = parseWorkbook(bytes);
+    shown = 200;
+    setData(rows,file.name,format.format(rows.length) + ' baris berhasil dimuat. Pilih cabang dan kode salesman.');
+  } catch(error) {
+    message('Unggahan gagal. ' + (error instanceof Error ? error.message : 'File tidak dapat dibaca.') + ' Data sebelumnya masih aktif.',true);
+  } finally { input.value = ''; byId('upload').disabled = byId('demo').disabled = false; }
+});
+byId('template').addEventListener('click',() => {
+  const link = element('a','');
+  link.href = templateData;
+  link.download = 'Template-AR-Salesman.xlsx';
+  link.click();
+});
+reset();
+</script><style>#more[hidden]{display:none}</style></body></html>
