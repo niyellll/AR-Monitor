@@ -10,9 +10,9 @@ Aplikasi monitoring piutang salesman berdasarkan kode cabang dan kode SLS/SR.
 
 Daftar menampilkan SLS, SLSNAME, CUSTNAME, AGE, AMOUNT, dan BALANCE, dengan AGE terbesar di atas. Highlight menampilkan hingga tiga baris dengan BALANCE positif terbesar. Pada saldo yang sama, AGE yang lebih tinggi didahulukan.
 
-Klik **Tandai lunas** untuk membuat saldo akhir baris menjadi nol dan memperbarui prioritas. **Batalkan** mengembalikan saldo. **Amount akhir** menjumlahkan saldo positif pada filter aktif. Nominal AMOUNT awal tetap terlihat.
+Klik **Tandai lunas** untuk membuat saldo akhir baris menjadi nol dan memperbarui prioritas. **Bayar sebagian** menerima nominal hingga sisa saldo. Jika saldo masih tersisa, statusnya **Dibayar sebagian**. **Batalkan pembayaran terakhir** mengembalikan saldo sebelum pembayaran terakhir. **Amount akhir** menjumlahkan saldo positif pada filter aktif. Nominal AMOUNT awal tetap terlihat.
 
-Gunakan tombol berikon **PDF** atau **Excel** untuk mengunduh seluruh baris pada filter aktif, termasuk status pembayaran, saldo akhir, dan total AR. Penandaan lunas berlaku pada laporan aktif selama halaman terbuka.
+Gunakan tombol berikon **PDF** atau **Excel** untuk mengunduh seluruh baris pada filter aktif, termasuk status pembayaran, saldo akhir, dan total AR. Pencatatan pembayaran berlaku pada laporan aktif selama halaman terbuka.
 
 Pemrosesan berjalan di browser. Data unggahan tersedia selama halaman terbuka.
 

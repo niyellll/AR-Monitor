@@ -7,11 +7,21 @@
 <main class="wrap main">
 <div class="panel controls"><div class="field"><label>Sumber data</label><div class="source" id="source"></div></div><div class="field"><label for="branch">Kode cabang</label><div class="select"><select id="branch"></select></div></div><div class="field"><label for="sales">Kode SLS/SR</label><div class="select"><select id="sales"></select></div></div><button id="demo" class="btn">Data contoh</button></div>
 <p id="status" class="status" role="status" aria-live="polite"></p>
-<section class="section"><div class="heading"><h2>Prioritas penagihan</h2><small>3 BALANCE terbesar</small></div><div class="cards" id="cards"></div></section>
+<section class="section"><div class="heading"><h2>Prioritas penagihan</h2><small>3 saldo akhir terbesar</small></div><div class="cards" id="cards"></div></section>
 <section class="section summary panel" aria-label="Ringkasan laporan"><div><div class="muted">Amount akhir · sisa AR</div><strong id="amount-final" aria-live="polite"></strong></div><div class="actions"><button class="btn export pdf" id="export-pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 21h12a2 2 0 0 0 2-2V8l-5-5H7a2 2 0 0 0-2 2v3m10-5v5h5"/><rect x="2" y="10" width="15" height="8" rx="2"/><text x="4" y="15.8" fill="currentColor" stroke="none" font-size="5.4" font-weight="800">PDF</text></svg> PDF</button><button class="btn export excel" id="export-excel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="9" y="4" width="12" height="16" rx="2"/><path d="M13 8h8m-8 4h8m-8 4h8m-4-12v16"/><rect x="2" y="7" width="11" height="11" rx="2" fill="currentColor"/><path d="m5 10 5 5m0-5-5 5" stroke="white"/></svg> Excel</button></div></section>
 <section class="section"><div class="heading"><h2>Daftar piutang</h2><small id="count"></small></div><div class="panel scroll"><table aria-label="Daftar AR salesman"><thead><tr><th>SLS</th><th>SLSNAME</th><th>CUSTNAME</th><th aria-sort="descending">AGE ↓</th><th>AMOUNT</th><th>BALANCE AKHIR</th><th scope="col">Status / Tindakan</th></tr></thead><tbody id="rows"></tbody></table></div></section>
-<p class="muted foot">File dan penandaan lunas berlaku selama laporan aktif di browser. Unduh laporan untuk menyimpan hasil.</p>
+<p class="muted foot">File dan pencatatan pembayaran berlaku selama laporan aktif di browser. Unduh laporan untuk menyimpan hasil.</p>
 </main>
+<dialog id="payment-dialog" aria-labelledby="payment-title">
+  <form id="payment-form" novalidate>
+    <h2 id="payment-title">Bayar sebagian</h2>
+    <p id="payment-context" class="muted"></p>
+    <label for="payment-amount">Nominal pembayaran (Rp)</label>
+    <input id="payment-amount" type="text" inputmode="decimal" placeholder="Contoh 1.250.000" autocomplete="off" aria-describedby="payment-error" required>
+    <p id="payment-error" role="alert"></p>
+    <div class="actions"><button type="button" id="payment-cancel" class="btn">Batal</button><button type="submit" class="btn primary">Simpan pembayaran</button></div>
+  </form>
+</dialog>
 <!--
 Copyright
 (c) 2010-2025 James Hall, https://github.com/MrRio/jsPDF
@@ -508,18 +518,35 @@ function parseWorkbook(bytes) {
   return readRows(grid);
 }
 function finalBalance(row) {
-  return row.paid ? 0 : row.BALANCE;
+  return row.balances?.at(-1) ?? row.BALANCE;
 }
 function paymentStatus(row) {
   if (finalBalance(row) < 0) return 'Saldo kredit';
-  return finalBalance(row) === 0 ? 'Lunas' : 'Belum lunas';
+  if (finalBalance(row) === 0) return 'Lunas';
+  return finalBalance(row) < row.BALANCE ? 'Dibayar sebagian' : 'Belum lunas';
+}
+function parsePayment(value) {
+  const amount = clean(value);
+  if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(amount)) return NaN;
+  return Number(amount.replaceAll('.','').replace(',','.'));
+}
+function recordPayment(row, amount) {
+  const balance = finalBalance(row);
+  if (!Number.isFinite(amount) || amount <= 0 || amount > balance) return false;
+  const cents = Math.round(balance * 100);
+  const remaining = Number.isSafeInteger(cents) && cents / 100 === balance
+    ? (cents - Math.round(amount * 100)) / 100
+    : balance - amount;
+  row.balances ??= [];
+  row.balances.push(remaining);
+  return true;
 }
 function report(rows, branch, salesman) {
   const matching = rows.filter(row => key(row.CABANG) === key(branch) && key(row.SLS) === key(salesman));
   return {
     table: matching.slice().sort((a,b) => b.AGE - a.AGE),
     total: matching.reduce((sum,row) => sum + Math.max(0,finalBalance(row)),0),
-    highlights: matching.filter(row => finalBalance(row) > 0).sort((a,b) => b.BALANCE - a.BALANCE || b.AGE - a.AGE).slice(0,3)
+    highlights: matching.filter(row => finalBalance(row) > 0).sort((a,b) => finalBalance(b) - finalBalance(a) || b.AGE - a.AGE).slice(0,3)
   };
 }
 
@@ -629,16 +656,29 @@ function render() {
     const state = element('span',paymentStatus(row),'payment');
     state.dataset.state = paymentStatus(row);
     action.append(state);
-    if (row.BALANCE > 0) {
-      const button = element('button',row.paid ? 'Batalkan' : 'Tandai lunas','btn settle');
-      button.setAttribute('aria-label',button.textContent + ': ' + row.CUSTNAME);
-      button.addEventListener('click',() => {
-        row.paid = !row.paid;
-        render();
-        const updatedAction = byId('rows').rows[trIndex]?.lastElementChild;
-        updatedAction?.querySelector('button')?.focus();
-      });
+    const refreshAction = () => {
+      render();
+      byId('rows').rows[trIndex]?.lastElementChild?.querySelector('button')?.focus();
+    };
+    const addAction = (label, handler) => {
+      const button = element('button',label,'btn settle');
+      button.setAttribute('aria-label',label + ': ' + row.CUSTNAME);
+      button.addEventListener('click',handler);
       action.append(button);
+      return button;
+    };
+    if (finalBalance(row) > 0) {
+      addAction('Tandai lunas',() => {
+        recordPayment(row,finalBalance(row));
+        refreshAction();
+      });
+      const partial = addAction('Bayar sebagian',() => openPayment(row,partial,refreshAction));
+    }
+    if (row.balances?.length) {
+      addAction('Batalkan pembayaran terakhir',() => {
+        row.balances.pop();
+        refreshAction();
+      });
     }
     tr.append(action);
     return tr;
@@ -646,11 +686,42 @@ function render() {
   byId('more').hidden = table.length <= shown;
   byId('cards').replaceChildren(...highlights.map((row,i) => {
     const card = element('article','','panel card');
-    card.append(element('div','Prioritas ' + (i+1),'rank'),element('h3',row.CUSTNAME), element('strong',money(row.BALANCE)), element('p','AGE ' + row.AGE + ' hari','muted'));
+    card.append(element('div','Prioritas ' + (i+1),'rank'),element('h3',row.CUSTNAME), element('strong',money(finalBalance(row))), element('p','AGE ' + row.AGE + ' hari','muted'));
     return card;
   }));
   if (!highlights.length) byId('cards').append(element('p','Belum ada piutang dengan BALANCE positif.','panel empty'));
 }
+const dialog = byId('payment-dialog');
+const paymentInput = byId('payment-amount');
+const paymentError = byId('payment-error');
+let activePayment;
+function openPayment(row, trigger, refresh) {
+  activePayment = {row,trigger,refresh};
+  byId('payment-context').textContent = row.CUSTNAME + ' · Sisa ' + money(finalBalance(row));
+  paymentInput.value = '';
+  paymentError.textContent = '';
+  paymentInput.removeAttribute('aria-invalid');
+  dialog.showModal();
+  paymentInput.focus();
+}
+dialog.addEventListener('close',() => {
+  activePayment?.trigger.focus();
+  activePayment = undefined;
+});
+byId('payment-cancel').addEventListener('click',() => dialog.close());
+byId('payment-form').addEventListener('submit',event => {
+  event.preventDefault();
+  if (!activePayment) return;
+  const {row,refresh} = activePayment;
+  if (!recordPayment(row,parsePayment(paymentInput.value))) {
+    paymentError.textContent = 'Masukkan nominal di atas Rp 0 dan maksimal ' + money(finalBalance(row)) + '.';
+    paymentInput.setAttribute('aria-invalid','true');
+    paymentInput.focus();
+    return;
+  }
+  dialog.close();
+  refresh();
+});
 const more = element('button','Tampilkan 200 baris berikutnya','btn');
 more.id = 'more';
 document.querySelector('.scroll').after(more);
@@ -688,4 +759,4 @@ byId('template').addEventListener('click',() => {
 byId('export-pdf').addEventListener('click',() => exportReport('pdf'));
 byId('export-excel').addEventListener('click',() => exportReport('xlsx'));
 reset();
-</script><style>#more[hidden]{display:none}.summary{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:15px 20px;flex-wrap:wrap}.summary strong{font-size:clamp(23px,3vw,32px);letter-spacing:-.035em}.export{gap:7px}.export svg{width:22px;height:22px}.pdf{color:#a32b32}.excel{color:#087451}.settle{min-height:34px;padding:5px 9px;margin-left:8px}.payment{font-size:13px;font-weight:700;color:#6a4b12}.payment[data-state="Lunas"]{color:#006747}.payment[data-state="Saldo kredit"]{color:#4a656c}</style></body></html>
+</script><style>#more[hidden]{display:none}#payment-dialog{width:min(440px,calc(100% - 32px));border:1px solid #dce5e8;border-radius:15px;padding:22px;color:inherit}#payment-dialog::backdrop{background:#102d3577}#payment-title{margin:0}#payment-form label{display:block;font-weight:700;margin:18px 0 6px}#payment-amount{width:100%;padding:10px;border:1px solid #bdced2;border-radius:8px}#payment-error{color:#a12926;font-size:14px}.summary{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:15px 20px;flex-wrap:wrap}.summary strong{font-size:clamp(23px,3vw,32px);letter-spacing:-.035em}.export{gap:7px}.export svg{width:22px;height:22px}.pdf{color:#a32b32}.excel{color:#087451}.settle{min-height:34px;padding:5px 9px;margin-left:8px}.payment{font-size:13px;font-weight:700;color:#6a4b12}.payment[data-state="Lunas"]{color:#006747}.payment[data-state="Saldo kredit"]{color:#4a656c}</style></body></html>
