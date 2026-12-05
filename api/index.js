@@ -3,6 +3,7 @@ import {
   allowLogin, authenticate, changePassword, createAccount, endSession, readSession, sessionAge, startSession,
 } from '../server/store.mjs';
 
+const minChangedPasswordLength = 6;
 const dashboard = new URL('../AR-Monitor.html', import.meta.url);
 const userPattern = /^[a-z0-9][a-z0-9_.-]{2,31}$/;
 
@@ -15,7 +16,7 @@ function formPage(res, page, message = '', status = 200) {
   const changing = page === 'password';
   const title = login ? 'Masuk ke AR Monitor' : changing ? 'Ubah kata sandi' : 'Tambah pengguna';
   const action = login ? 'Masuk' : changing ? 'Simpan kata sandi' : 'Simpan pengguna';
-  const passwordHint = login ? '' : '<small>Gunakan minimal 12 karakter.</small>';
+  const passwordHint = login ? '' : `<small>Gunakan minimal ${changing ? minChangedPasswordLength : 12} karakter.</small>`;
   res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8' }).end(`<!doctype html>
 <html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title} · GPP</title><link rel="icon" href="/gpp-logo.png">
@@ -107,7 +108,7 @@ export default async function handler(req, res) {
       const current = data?.get('currentPassword') ?? '';
       const password = data?.get('password') ?? '';
       if (!current || current.length > 128) return formPage(res, 'password', 'Masukkan kata sandi lama.', 400);
-      if (password.length < 12 || password.length > 128 || password.trim().toLowerCase() === account.username || password === current) return formPage(res, 'password', 'Gunakan kata sandi baru sepanjang 12–128 karakter yang berbeda dari nama pengguna dan kata sandi lama.', 400);
+      if (password.length < minChangedPasswordLength || password.length > 128 || password.trim().toLowerCase() === account.username || password === current) return formPage(res, 'password', `Gunakan kata sandi baru sepanjang ${minChangedPasswordLength}–128 karakter yang berbeda dari nama pengguna dan kata sandi lama.`, 400);
       if (password !== data.get('confirmPassword')) return formPage(res, 'password', 'Konfirmasi kata sandi baru belum cocok.', 400);
       const ip = req.headers['x-vercel-forwarded-for']?.split(',')[0] ?? req.socket.remoteAddress ?? 'unknown';
       if (!await allowLogin(`password:${account.username}:${ip}`)) return formPage(res, 'password', 'Terlalu banyak percobaan. Coba lagi dalam beberapa menit.', 429);
