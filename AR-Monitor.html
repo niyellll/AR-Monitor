@@ -514,6 +514,7 @@ function ensureVendor(kind) {
   return arVendorPending.get(kind);
 }
 
+// BEGIN WORKBOOK PARSER
 const fields = ['CABANG','SLS','SLSNAME','CUSTNAME','AGE','AMOUNT','BALANCE'];
 const labels = {CABANG:['CABANG','KODECABANG','BRANCH','BRANCHCODE','KODEBRANCH','KDCABANG'], SLS:['SLS','SR','SLSSR','KODESLS','KODESR','SALESMANCODE'], SLSNAME:['SLSNAME','SRNAME','SALESMANNAME','NAMASALESMAN'], CUSTNAME:['CUSTNAME','CUSTOMERNAME','NAMACUSTOMER','NAMAPELANGGAN'], AGE:['AGE'], AMOUNT:['AMOUNT'], BALANCE:['BALANCE']};
 const clean = value => String(value ?? '').trim();
@@ -541,15 +542,14 @@ function readRows(grid) {
   return rows;
 }
 function parseWorkbook(bytes) {
-  const book = XLSX.read(bytes, {type:'array', sheetRows:50002});
+  const book = XLSX.read(bytes, {type:'array', dense:true, sheetRows:50002});
   const sheet = book.Sheets[book.SheetNames.find(name => key(name) === 'AR') ?? book.SheetNames[0]];
   if (!sheet?.['!ref']) throw Error('Sheet kosong.');
   const end = XLSX.utils.decode_range(sheet['!ref']).e;
   if (end.r > 50000 || end.c > 255) throw Error('Batas file adalah 50.000 baris data dan 256 kolom.');
-  const grid = Array.from({length:end.r + 1}, (_, r) =>
-    Array.from({length:end.c + 1}, (_, c) => sheet[XLSX.utils.encode_cell({r,c})]));
-  return readRows(grid);
+  return readRows(sheet['!data'] ?? []);
 }
+// END WORKBOOK PARSER
 function finalBalance(row) {
   return row.balances?.at(-1) ?? row.BALANCE;
 }
@@ -847,7 +847,46 @@ sales.addEventListener('keydown', event => {
 });
 function reset() { shown = 200; setData(demo.map(row => ({...row})),'Data contoh','Data simulasi aktif. Unggah Excel untuk memantau data Anda.'); }
 byId('demo').addEventListener('click',reset);
-byId('upload').addEventListener('click',() => byId('file').click());
+let workbookWorker;
+function startWorkbookWorker() {
+  if (!workbookWorker && arVendorPaths?.workbook && typeof Worker === 'function') {
+    try {
+      const worker = new Worker(arVendorPaths.workbook);
+      worker.addEventListener('error', () => {
+        worker.terminate();
+        workbookWorker = undefined;
+      });
+      workbookWorker = worker;
+    } catch {
+      // The standalone dashboard and browsers without workers can parse locally.
+    }
+  }
+  return workbookWorker;
+}
+async function importWorkbook(bytes) {
+  const worker = startWorkbookWorker();
+  if (!worker) {
+    await ensureVendor('xlsx');
+    return parseWorkbook(bytes);
+  }
+  let unavailable;
+  return new Promise((resolve, reject) => {
+    worker.onmessage = ({data}) => {
+      if (data.error) reject(Error(data.error));
+      else resolve(data.rows);
+    };
+    unavailable = () => reject(Error('Pembaca Excel gagal dimuat. Coba lagi.'));
+    worker.addEventListener('error', unavailable, {once:true});
+    worker.postMessage(bytes, [bytes.buffer]);
+  }).finally(() => {
+    worker.onmessage = null;
+    worker.removeEventListener('error', unavailable);
+  });
+}
+byId('upload').addEventListener('click',() => {
+  startWorkbookWorker();
+  byId('file').click();
+});
 byId('file').addEventListener('change', async event => {
   const input = event.target, file = input.files[0];
   if (!file) return;
@@ -857,8 +896,8 @@ byId('file').addEventListener('change', async event => {
     if (file.size > 15000000) throw Error('Batas ukuran file adalah 15 MB.');
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (bytes[0] !== 80 || bytes[1] !== 75) throw Error('File bukan workbook .xlsx yang valid.');
-    await ensureVendor('xlsx');
-    const rows = parseWorkbook(bytes);
+    message('Membaca file Excel…');
+    const rows = await importWorkbook(bytes);
     shown = 200;
     setData(rows,file.name,format.format(rows.length) + ' baris berhasil dimuat. Pilih cabang dan kode salesman.');
   } catch(error) {

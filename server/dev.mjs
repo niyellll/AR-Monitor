@@ -5,7 +5,7 @@ const { default: handler } = await import('../api/index.js');
 const logo = await readFile(new URL('../gpp-logo.png', import.meta.url));
 createServer(async (req, res) => {
   const { pathname } = new URL(req.url, "http://localhost");
-  if (/^\/assets\/ar-(?:xlsx|pdf)-[0-9a-f]{16}\.js$/.test(pathname)) {
+  if (/^\/assets\/ar-(?:xlsx|pdf|workbook)-[0-9a-f]{16}\.js$/.test(pathname)) {
     try {
       const script = await readFile(new URL('../public' + pathname, import.meta.url));
       return res.writeHead(200, {
