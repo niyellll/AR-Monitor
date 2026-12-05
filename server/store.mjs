@@ -1,5 +1,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
+import { readFileSync } from 'node:fs';
+import { getCACertificates } from 'node:tls';
 import pg from 'pg';
 
 const derive = promisify(scrypt);
@@ -8,8 +10,15 @@ export async function passwordHash(password, salt = randomBytes(16).toString('he
   return salt + ':' + digest.toString('hex');
 }
 
-const database = process.env.AR_DATABASE_URL && new pg.Pool({
-  connectionString: process.env.AR_DATABASE_URL,
+const databaseUrl = process.env.AR_DATABASE_URL && new URL(process.env.AR_DATABASE_URL);
+// pg connection-string SSL parameters override an explicit ssl object.
+if (databaseUrl) databaseUrl.searchParams.delete('sslmode');
+const database = databaseUrl && new pg.Pool({
+  connectionString: databaseUrl.href,
+  ssl: {
+    ca: [...getCACertificates('default'), readFileSync(new URL('./supabase-prod-ca-2021.crt', import.meta.url), 'utf8')],
+    rejectUnauthorized: true,
+  },
   max: 2,
   idleTimeoutMillis: 5000,
   connectionTimeoutMillis: 5000,
