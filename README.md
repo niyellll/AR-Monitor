@@ -25,3 +25,10 @@ Pemrosesan berjalan di browser. Data unggahan tersedia selama halaman terbuka.
 Aplikasi membundel SheetJS Community Edition 0.20.3. Lihat [lisensi SheetJS](LICENSE-SheetJS.txt).
 
 Ekspor PDF membundel [jsPDF](LICENSE-jsPDF.txt) dan [jsPDF-AutoTable](LICENSE-jsPDF-AutoTable.txt).
+
+## Login di aplikasi web
+
+Jalankan `npm ci` lalu `npm run dev` dan buka `http://127.0.0.1:3017`.
+Untuk uji coba lokal, gunakan `user123` atau `admin123` dengan kata sandi yang sama dengan nama pengguna. Akun tambahan di mode lokal disimpan sementara sampai server dihentikan.
+
+Produksi membutuhkan `AR_DATABASE_URL` dengan akses ke skema PostgreSQL `ar_monitor`. Akun produksi memakai kata sandi unik. Admin dapat membuka **Tambah pengguna** di bagian atas halaman. Akun yang dibuat dari menu tersebut memiliki akses pengguna.

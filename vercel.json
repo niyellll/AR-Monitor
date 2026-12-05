@@ -1,0 +1,10 @@
+{
+  "framework": null,
+  "buildCommand": "mkdir -p public && cp gpp-logo.png public/gpp-logo.png",
+  "outputDirectory": "public",
+  "functions": {"api/index.js": {"includeFiles": "AR-Monitor.html"}},
+  "routes": [
+    {"handle": "filesystem"},
+    {"src": "/(?:AR-Monitor\\.html|login|logout|users)?", "dest": "/api/index"}
+  ]
+}
