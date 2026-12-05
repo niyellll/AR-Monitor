@@ -1,10 +1,26 @@
 {
   "framework": null,
-  "buildCommand": "mkdir -p public && cp gpp-logo.png public/gpp-logo.png",
+  "buildCommand": "npm run build",
   "outputDirectory": "public",
-  "functions": {"api/index.js": {"includeFiles": "{AR-Monitor.html,server/supabase-prod-ca-2021.crt}"}},
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "{dist-server/AR-Monitor.html,server/supabase-prod-ca-2021.crt}"
+    }
+  },
   "routes": [
-    {"handle": "filesystem"},
-    {"src": "/(?:AR-Monitor\\.html|login|logout|users|password)?", "dest": "/api/index"}
+    {
+      "src": "/assets/ar-(?:xlsx|pdf)-[0-9a-f]{16}\\.js",
+      "headers": {
+        "Cache-Control": "public, max-age=31536000, immutable"
+      },
+      "continue": true
+    },
+    {
+      "handle": "filesystem"
+    },
+    {
+      "src": "/(?:AR-Monitor\\.html|login|logout|users|password)?",
+      "dest": "/api/index"
+    }
   ]
 }

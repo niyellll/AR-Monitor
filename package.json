@@ -2,6 +2,12 @@
   "name": "gpp-ar-monitor",
   "private": true,
   "type": "module",
-  "scripts": {"dev": "node server/dev.mjs"},
-  "dependencies": {"pg": "8.21.0"}
+  "scripts": {
+    "dev": "node server/dev.mjs",
+    "build": "node server/build.mjs",
+    "predev": "npm run build"
+  },
+  "dependencies": {
+    "pg": "8.21.0"
+  }
 }

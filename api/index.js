@@ -4,7 +4,7 @@ import {
 } from '../server/store.mjs';
 
 const minChangedPasswordLength = 6;
-const dashboard = new URL('../AR-Monitor.html', import.meta.url);
+const dashboard = new URL('../dist-server/AR-Monitor.html', import.meta.url);
 const userPattern = /^[a-z0-9][a-z0-9_.-]{2,31}$/;
 
 function redirect(res, path) {
