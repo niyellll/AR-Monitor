@@ -11,10 +11,12 @@ function redirect(res, path) {
   res.writeHead(303, { Location: path }).end();
 }
 
-function formPage(res, page, message = '', status = 200) {
+function formPage(res, page, message = '', status = 200, username = '') {
   const login = page === 'login';
   const changing = page === 'password';
-  const title = login ? 'Masuk ke AR Monitor' : changing ? 'Ubah kata sandi' : 'Tambah pengguna';
+  const saved = page === 'password-saved';
+  const accountName = userPattern.test(username) ? username : '';
+  const title = login ? 'Masuk ke AR Monitor' : changing ? 'Ubah kata sandi' : saved ? 'Kata sandi berhasil diubah' : 'Tambah pengguna';
   const action = login ? 'Masuk' : changing ? 'Simpan kata sandi' : 'Simpan pengguna';
   const passwordHint = login ? '' : `<small>Gunakan minimal ${changing ? minChangedPasswordLength : 12} karakter.</small>`;
   res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8' }).end(`<!doctype html>
@@ -26,17 +28,20 @@ main{width:min(100%,440px);padding:32px;border:1px solid #cddce2;border-radius:1
 img{object-fit:contain}h1{margin:12px 0 24px;font-size:clamp(1.5rem,6vw,2rem)}form,label{display:grid;gap:8px}form{gap:16px}
 input,button{padding:11px 12px;border-radius:8px;font:inherit}input{border:1px solid #a8bec8}button{background:#143740;color:white;border:0;font-weight:700;cursor:pointer}
 small{color:#425d68}.message{padding:10px;border-radius:8px;background:#edf5f7}a{color:#155566}
+.success-mark{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:#dff5e6;color:#17653a;font-size:30px;margin-top:14px}.success-link{display:block;text-align:center;margin-top:24px;padding:12px;background:#143740;color:white;border-radius:8px;font-weight:700;text-decoration:none}
 </style>
-<main><img src="/gpp-logo.png" width="92" height="50" alt="GPP"><h1>${title}</h1>
-${message ? `<p class="message" role="status">${message}</p>` : ''}
+<main><img src="/gpp-logo.png" width="92" height="50" alt="GPP">${saved ? '<span class="success-mark" aria-hidden="true">✓</span>' : ''}<h1>${title}</h1>
+${message ? `<p class="message" role="${status >= 400 ? 'alert' : 'status'}">${message}</p>` : ''}
+${saved ? `<p role="status">Kata sandi untuk <strong>${accountName}</strong> sudah tersimpan. Masuk kembali dengan kata sandi baru.</p>
+<a class="success-link" href="/login?username=${encodeURIComponent(accountName)}">Masuk dengan kata sandi baru</a>` : `
 <form method="post" action="/${page}">
 ${changing
   ? '<label>Kata sandi lama<input type="password" name="currentPassword" autocomplete="current-password" maxlength="128" required></label>'
-  : `<label>Nama pengguna<input name="username" autocomplete="${login ? 'username' : 'off'}" maxlength="32" required></label>`}
+  : `<label>Nama pengguna<input name="username" autocomplete="${login ? 'username' : 'off'}" value="${accountName}" maxlength="32" required></label>`}
 <label>${changing ? 'Kata sandi baru' : 'Kata sandi'}<input type="password" name="password" autocomplete="${login ? 'current-password' : 'new-password'}" maxlength="128" required>${passwordHint}</label>
 ${changing ? '<label>Ulangi kata sandi baru<input type="password" name="confirmPassword" autocomplete="new-password" maxlength="128" required></label><small>Setelah disimpan, masuk kembali dengan kata sandi baru.</small>' : ''}
 <button>${action}</button></form>
-${login ? '' : '<p><a href="/">Kembali ke AR Monitor</a></p>'}</main></html>`);
+${login ? '' : '<p><a href="/">Kembali ke AR Monitor</a></p>'}`}</main></html>`);
 }
 
 async function form(req) {
@@ -74,7 +79,7 @@ export default async function handler(req, res) {
     if (path === '/login') {
       if (!post) {
         if (await readSession(token)) return redirect(res, '/');
-        return formPage(res, 'login', url.searchParams.has('passwordChanged') ? 'Kata sandi berhasil diubah. Silakan masuk kembali.' : '');
+        return formPage(res, 'login', '', 200, url.searchParams.get('username') ?? '');
       }
       const data = await form(req);
       const username = data?.get('username')?.trim().toLowerCase() ?? '';
@@ -92,7 +97,7 @@ export default async function handler(req, res) {
           }
         }
       }
-      return formPage(res, 'login', 'Nama pengguna atau kata sandi salah.', 401);
+      return formPage(res, 'login', 'Nama pengguna atau kata sandi salah.', 401, username);
     }
 
     const account = await readSession(token);
@@ -114,7 +119,7 @@ export default async function handler(req, res) {
       if (!await allowLogin(`password:${account.username}:${ip}`)) return formPage(res, 'password', 'Terlalu banyak percobaan. Coba lagi dalam beberapa menit.', 429);
       if (!await changePassword(account.username, current, password)) return formPage(res, 'password', 'Kata sandi lama salah atau sudah berubah. Silakan coba lagi.', 401);
       res.setHeader('Set-Cookie', cookie('', 0));
-      return redirect(res, '/login?passwordChanged=1');
+      return formPage(res, 'password-saved', '', 200, account.username);
     }
     if (path === '/users') {
       if (account.role !== 'admin') return res.writeHead(403).end('Menu ini khusus admin.');
@@ -135,6 +140,7 @@ export default async function handler(req, res) {
     return res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html);
   } catch (error) {
     console.error('AR Monitor request failed', error.code ?? error.name);
+    if (path === '/password' && post) return formPage(res, 'password', 'Perubahan belum dapat dikonfirmasi. Coba lagi sebentar.', 503);
     return res.writeHead(503).end('Layanan akun sedang tidak tersedia. Coba lagi sebentar.');
   }
 }
