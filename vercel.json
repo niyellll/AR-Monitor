@@ -5,6 +5,6 @@
   "functions": {"api/index.js": {"includeFiles": "{AR-Monitor.html,server/supabase-prod-ca-2021.crt}"}},
   "routes": [
     {"handle": "filesystem"},
-    {"src": "/(?:AR-Monitor\\.html|login|logout|users)?", "dest": "/api/index"}
+    {"src": "/(?:AR-Monitor\\.html|login|logout|users|password)?", "dest": "/api/index"}
   ]
 }

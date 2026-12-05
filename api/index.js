@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import {
-  allowLogin, authenticate, createAccount, endSession, readSession, sessionAge, startSession,
+  allowLogin, authenticate, changePassword, createAccount, endSession, readSession, sessionAge, startSession,
 } from '../server/store.mjs';
 
 const dashboard = new URL('../AR-Monitor.html', import.meta.url);
@@ -12,8 +12,9 @@ function redirect(res, path) {
 
 function formPage(res, page, message = '', status = 200) {
   const login = page === 'login';
-  const title = login ? 'Masuk ke AR Monitor' : 'Tambah pengguna';
-  const action = login ? 'Masuk' : 'Simpan pengguna';
+  const changing = page === 'password';
+  const title = login ? 'Masuk ke AR Monitor' : changing ? 'Ubah kata sandi' : 'Tambah pengguna';
+  const action = login ? 'Masuk' : changing ? 'Simpan kata sandi' : 'Simpan pengguna';
   const passwordHint = login ? '' : '<small>Gunakan minimal 12 karakter.</small>';
   res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8' }).end(`<!doctype html>
 <html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -28,8 +29,11 @@ small{color:#425d68}.message{padding:10px;border-radius:8px;background:#edf5f7}a
 <main><img src="/gpp-logo.png" width="92" height="50" alt="GPP"><h1>${title}</h1>
 ${message ? `<p class="message" role="status">${message}</p>` : ''}
 <form method="post" action="/${page}">
-<label>Nama pengguna<input name="username" autocomplete="${login ? 'username' : 'off'}" maxlength="32" required></label>
-<label>Kata sandi<input type="password" name="password" autocomplete="${login ? 'current-password' : 'new-password'}" maxlength="128" required>${passwordHint}</label>
+${changing
+  ? '<label>Kata sandi lama<input type="password" name="currentPassword" autocomplete="current-password" maxlength="128" required></label>'
+  : `<label>Nama pengguna<input name="username" autocomplete="${login ? 'username' : 'off'}" maxlength="32" required></label>`}
+<label>${changing ? 'Kata sandi baru' : 'Kata sandi'}<input type="password" name="password" autocomplete="${login ? 'current-password' : 'new-password'}" maxlength="128" required>${passwordHint}</label>
+${changing ? '<label>Ulangi kata sandi baru<input type="password" name="confirmPassword" autocomplete="new-password" maxlength="128" required></label><small>Setelah disimpan, masuk kembali dengan kata sandi baru.</small>' : ''}
 <button>${action}</button></form>
 ${login ? '' : '<p><a href="/">Kembali ke AR Monitor</a></p>'}</main></html>`);
 }
@@ -56,7 +60,8 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
-  const path = new URL(req.url, 'http://localhost').pathname;
+  const url = new URL(req.url, 'http://localhost');
+  const path = url.pathname;
   const post = req.method === 'POST';
   if (!post && req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end();
   if (post) {
@@ -68,7 +73,7 @@ export default async function handler(req, res) {
     if (path === '/login') {
       if (!post) {
         if (await readSession(token)) return redirect(res, '/');
-        return formPage(res, 'login');
+        return formPage(res, 'login', url.searchParams.has('passwordChanged') ? 'Kata sandi berhasil diubah. Silakan masuk kembali.' : '');
       }
       const data = await form(req);
       const username = data?.get('username')?.trim().toLowerCase() ?? '';
@@ -78,9 +83,12 @@ export default async function handler(req, res) {
         if (!await allowLogin(ip)) return formPage(res, 'login', 'Terlalu banyak percobaan. Coba lagi dalam beberapa menit.', 429);
         const authenticated = await authenticate(username, password);
         if (authenticated) {
-          await endSession(token);
-          res.setHeader('Set-Cookie', cookie(await startSession(authenticated), sessionAge));
-          return redirect(res, '/');
+          const session = await startSession(authenticated);
+          if (session) {
+            await endSession(token);
+            res.setHeader('Set-Cookie', cookie(session, sessionAge));
+            return redirect(res, '/');
+          }
         }
       }
       return formPage(res, 'login', 'Nama pengguna atau kata sandi salah.', 401);
@@ -92,6 +100,20 @@ export default async function handler(req, res) {
       await endSession(token);
       res.setHeader('Set-Cookie', cookie('', 0));
       return redirect(res, '/login');
+    }
+    if (path === '/password') {
+      if (!post) return formPage(res, 'password');
+      const data = await form(req);
+      const current = data?.get('currentPassword') ?? '';
+      const password = data?.get('password') ?? '';
+      if (!current || current.length > 128) return formPage(res, 'password', 'Masukkan kata sandi lama.', 400);
+      if (password.length < 12 || password.length > 128 || password.trim().toLowerCase() === account.username || password === current) return formPage(res, 'password', 'Gunakan kata sandi baru sepanjang 12–128 karakter yang berbeda dari nama pengguna dan kata sandi lama.', 400);
+      if (password !== data.get('confirmPassword')) return formPage(res, 'password', 'Konfirmasi kata sandi baru belum cocok.', 400);
+      const ip = req.headers['x-vercel-forwarded-for']?.split(',')[0] ?? req.socket.remoteAddress ?? 'unknown';
+      if (!await allowLogin(`password:${account.username}:${ip}`)) return formPage(res, 'password', 'Terlalu banyak percobaan. Coba lagi dalam beberapa menit.', 429);
+      if (!await changePassword(account.username, current, password)) return formPage(res, 'password', 'Kata sandi lama salah atau sudah berubah. Silakan coba lagi.', 401);
+      res.setHeader('Set-Cookie', cookie('', 0));
+      return redirect(res, '/login?passwordChanged=1');
     }
     if (path === '/users') {
       if (account.role !== 'admin') return res.writeHead(403).end('Menu ini khusus admin.');
@@ -108,7 +130,7 @@ export default async function handler(req, res) {
     const html = (await readFile(dashboard, 'utf8'))
       .replace('src="gpp-logo.png"', 'src="/gpp-logo.png"')
       .replace('href="gpp-logo.png"', 'href="/gpp-logo.png"')
-      .replace('<small>Monitoring piutang penjualan</small><!-- account-nav -->', `<nav class="account-nav" aria-label="Akun">${account.role === 'admin' ? '<a href="/users">Tambah pengguna</a>' : ''}<form method="post" action="/logout"><button>Keluar</button></form></nav>`);
+      .replace('<small>Monitoring piutang penjualan</small><!-- account-nav -->', `<nav class="account-nav" aria-label="Akun"><a href="/password">Ubah kata sandi</a>${account.role === 'admin' ? '<a href="/users">Tambah pengguna</a>' : ''}<form method="post" action="/logout"><button>Keluar</button></form></nav>`);
     return res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html);
   } catch (error) {
     console.error('AR Monitor request failed', error.code ?? error.name);

@@ -48,21 +48,70 @@ export async function authenticate(username, password) {
     : demoAccounts.get(username);
   const expected = account?.password_hash ?? '00000000000000000000000000000000:' + '00'.repeat(64);
   const actual = await passwordHash(password, expected.split(':')[0]);
-  return timingSafeEqual(Buffer.from(expected), Buffer.from(actual)) && account ? account.username : null;
+  return timingSafeEqual(Buffer.from(expected), Buffer.from(actual)) && account ? account : null;
 }
 
 const digest = token => createHash('sha256').update(token).digest('hex');
 export const sessionAge = 8 * 60 * 60;
 
-export async function startSession(username) {
+async function inTransaction(work) {
+  const client = await database.connect();
+  try {
+    await client.query('begin');
+    const result = await work(client);
+    await client.query('commit');
+    return result;
+  } catch (error) {
+    await client.query('rollback');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function startSession(account) {
+  const { username, password_hash } = account;
   const token = randomBytes(32).toString('hex');
   const key = digest(token);
   const expires = new Date(Date.now() + sessionAge * 1000);
   if (database) {
+    const inserted = await inTransaction(async client => {
+      const match = await client.query(
+        'select username from ar_monitor.accounts where username = $1 and password_hash = $2 for share',
+        [username, password_hash]
+      );
+      if (!match.rowCount) return false;
+      await client.query('insert into ar_monitor.sessions (token_hash,username,expires_at) values ($1,$2,$3)', [key, username, expires]);
+      return true;
+    });
+    if (!inserted) return null;
     await database.query('delete from ar_monitor.sessions where expires_at <= now()');
-    await database.query('insert into ar_monitor.sessions (token_hash,username,expires_at) values ($1,$2,$3)', [key, username, expires]);
-  } else demoSessions.set(key, { username, expires });
+  } else {
+    if (demoAccounts.get(username)?.password_hash !== password_hash) return null;
+    demoSessions.set(key, { username, expires });
+  }
   return token;
+}
+
+export async function changePassword(username, currentPassword, newPassword) {
+  const account = await authenticate(username, currentPassword);
+  if (!account) return false;
+  const newHash = await passwordHash(newPassword);
+  if (database) return inTransaction(async client => {
+    const updated = await client.query(
+      'update ar_monitor.accounts set password_hash = $1 where username = $2 and password_hash = $3',
+      [newHash, username, account.password_hash]
+    );
+    if (!updated.rowCount) return false;
+    await client.query('delete from ar_monitor.sessions where username = $1', [username]);
+    return true;
+  });
+  if (demoAccounts.get(username)?.password_hash !== account.password_hash) return false;
+  demoAccounts.set(username, { ...account, password_hash: newHash });
+  for (const [key, session] of demoSessions) {
+    if (session.username === username) demoSessions.delete(key);
+  }
+  return true;
 }
 
 export async function readSession(token) {
