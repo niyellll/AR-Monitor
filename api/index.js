@@ -26,6 +26,7 @@ function formPage(res, page, message = '', status = 200, username = '') {
 *{box-sizing:border-box}body{display:grid;place-items:center;min-height:100dvh;margin:0;padding:20px;background:#eaf0f3;color:#143740;font:16px system-ui,sans-serif}
 main{width:min(100%,440px);padding:32px;border:1px solid #cddce2;border-radius:18px;background:white;box-shadow:0 18px 56px #14374016}
 img{object-fit:contain}h1{margin:12px 0 24px;font-size:clamp(1.5rem,6vw,2rem)}form,label{display:grid;gap:8px}form{gap:16px}
+.password-visibility{background:transparent;color:#155566;padding:0;text-align:left;justify-self:start;font-size:.9em}
 input,button{padding:11px 12px;border-radius:8px;font:inherit}input{border:1px solid #a8bec8}button{background:#143740;color:white;border:0;font-weight:700;cursor:pointer}
 small{color:#425d68}.message{padding:10px;border-radius:8px;background:#edf5f7}a{color:#155566}
 .success-mark{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:#dff5e6;color:#17653a;font-size:30px;margin-top:14px}.success-link{display:block;text-align:center;margin-top:24px;padding:12px;background:#143740;color:white;border-radius:8px;font-weight:700;text-decoration:none}
@@ -38,9 +39,11 @@ ${saved ? `<p role="status">Kata sandi untuk <strong>${accountName}</strong> sud
 ${changing
   ? '<label>Kata sandi lama<input type="password" name="currentPassword" autocomplete="current-password" maxlength="128" required></label>'
   : `<label>Nama pengguna<input name="username" autocomplete="${login ? 'username' : 'off'}" value="${accountName}" maxlength="32" required></label>`}
-<label>${changing ? 'Kata sandi baru' : 'Kata sandi'}<input type="password" name="password" autocomplete="${login ? 'current-password' : 'new-password'}" maxlength="128" required>${passwordHint}</label>
+<label>${changing ? 'Kata sandi baru' : 'Kata sandi'}<input type="password" name="password" id="account-password" autocomplete="${login ? 'current-password' : 'new-password'}" maxlength="128" required>${passwordHint}</label>
 ${changing ? '<label>Ulangi kata sandi baru<input type="password" name="confirmPassword" autocomplete="new-password" maxlength="128" required></label><small>Setelah disimpan, masuk kembali dengan kata sandi baru.</small>' : ''}
+${login ? '<button type="button" class="password-visibility" aria-controls="account-password" hidden>Tampilkan kata sandi</button>' : ''}
 <button>${action}</button></form>
+${login ? '<script>const toggle = document.querySelector(".password-visibility"); const field = document.getElementById("account-password"); toggle.hidden = false; toggle.addEventListener("click", () => { const show = field.type === "password"; field.type = show ? "text" : "password"; toggle.textContent = show ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"; });</script>' : ''}
 ${login ? '' : '<p><a href="/">Kembali ke AR Monitor</a></p>'}`}</main></html>`);
 }
 
@@ -87,7 +90,8 @@ export default async function handler(req, res) {
       if (userPattern.test(username) && password.length > 0 && password.length <= 128) {
         const ip = req.headers['x-vercel-forwarded-for']?.split(',')[0] ?? req.socket.remoteAddress ?? 'unknown';
         if (!await allowLogin(ip)) return formPage(res, 'login', 'Terlalu banyak percobaan. Coba lagi dalam beberapa menit.', 429);
-        const authenticated = await authenticate(username, password);
+        const authenticated = await authenticate(username, password)
+          ?? (password.trim() && password.trim() !== password ? await authenticate(username, password.trim()) : null);
         if (authenticated) {
           const session = await startSession(authenticated);
           if (session) {
