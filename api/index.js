@@ -17,8 +17,8 @@ async function usersPage(res, message = '', status = 200, resetTarget = '') {
   const target = accounts.find(account => account.username === resetTarget && account.role === 'user');
   const rows = accounts.map(account => `
 <tr><th scope="row">${account.username}</th><td>${account.role === 'admin' ? 'Admin' : 'Pengguna'}</td>
-<td>${account.must_change_password ? 'Wajib ganti kata sandi' : 'Aktif'}</td>
-<td>${account.role === 'user' ? `<a href="/users?reset=${encodeURIComponent(account.username)}" aria-label="Reset kata sandi ${account.username}">Reset kata sandi</a>` : '—'}</td></tr>`).join('');
+<td class="account-status">${account.must_change_password ? 'Wajib ganti kata sandi' : 'Aktif'}</td>
+<td>${account.role === 'user' ? `<a class="table-action" href="/users?reset=${encodeURIComponent(account.username)}" aria-label="Reset kata sandi ${account.username}">Reset kata sandi</a>` : '—'}</td></tr>`).join('');
   const controls = target ? `
 <h2>Reset kata sandi</h2>
 <p>Buat kata sandi sementara untuk <strong>${target.username}</strong>. Sesi akun tersebut akan berakhir. Pengguna wajib mengganti kata sandi saat masuk kembali.</p>
@@ -34,12 +34,14 @@ async function usersPage(res, message = '', status = 200, resetTarget = '') {
 <label>Kata sandi<input type="password" name="password" autocomplete="new-password" minlength="${minAdminPasswordLength}" maxlength="128" required></label>
 <button>Simpan pengguna</button></form>`;
   return formPage(res, 'users', message, status, '', { content: `
-<section>${controls}</section>
-<section aria-labelledby="users-heading">
+<div class="users-layout">
+<section class="user-editor">${controls}</section>
+<section class="user-list" aria-labelledby="users-heading">
 <h2 id="users-heading">Daftar pengguna (${accounts.length})</h2>
-<div class="table-wrap"><table><thead><tr><th scope="col">Nama pengguna</th><th scope="col">Akses</th><th scope="col">Status kata sandi</th><th scope="col">Tindakan</th></tr></thead>
+<div class="table-wrap" role="region" aria-labelledby="users-heading" tabindex="0"><table><thead><tr><th scope="col">Nama pengguna</th><th scope="col">Akses</th><th scope="col">Status kata sandi</th><th scope="col">Tindakan</th></tr></thead>
 <tbody>${rows}</tbody></table></div>
-</section>` });
+</section>
+</div>` });
 }
 
 function formPage(res, page, message = '', status = 200, username = '', { content, temporary = false } = {}) {
@@ -55,20 +57,67 @@ function formPage(res, page, message = '', status = 200, username = '', { conten
 <html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title} · GPP</title><link rel="icon" href="/gpp-logo.png">
 <style>
-*{box-sizing:border-box}body{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;min-height:100dvh;margin:0;padding:20px;background:#eaf0f3;color:#143740;font:16px system-ui,sans-serif}
-main{width:min(100%,440px);padding:32px;border:1px solid #cddce2;border-radius:18px;background:white;box-shadow:0 18px 56px #14374016}
-img{object-fit:contain}h1{margin:12px 0 24px;font-size:clamp(1.5rem,6vw,2rem)}form,label{display:grid;gap:8px}form{gap:16px}form+form{margin-top:16px}input{min-width:0}
-.password-visibility{background:transparent;color:#155566;padding:0;text-align:left;justify-self:start;font-size:.9em}
-input,button{padding:11px 12px;border-radius:8px;font:inherit}input{border:1px solid #a8bec8}button{background:#143740;color:white;border:0;font-weight:700;cursor:pointer}
-small{color:#425d68}.message{padding:10px;border-radius:8px;background:#edf5f7}a{color:#155566}
-main.wide{width:min(100%,860px)}section+section{margin-top:30px}h2{font-size:1.15rem}section form{max-width:420px}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;text-align:left}th,td{padding:10px 12px;border-bottom:1px solid #dce5e8}thead{background:#edf5f7}tr:hover td,tr:hover th[scope=row]{background:#f4f9fa}
-button,a,input{transition:background-color .18s,border-color .18s,box-shadow .18s}button:hover{background:#225263}.password-visibility:hover{background:#edf5f7}input:focus-visible,a:focus-visible,button:focus-visible{outline:2px solid #247b8c;outline-offset:3px}button:disabled{cursor:wait;opacity:.8}
-@keyframes reveal{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}@keyframes spin{to{transform:rotate(1turn)}}
-main,.message,.success-mark{animation:reveal .22s ease-out}.pending button[type=submit]::before{content:'';display:inline-block;width:.75em;height:.75em;margin-right:.5em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
-@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
-.success-mark{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:#dff5e6;color:#17653a;font-size:30px;margin-top:14px}.success-link{display:block;text-align:center;margin-top:24px;padding:12px;background:#143740;color:white;border-radius:8px;font-weight:700;text-decoration:none}
+*{box-sizing:border-box}
+body{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;min-height:100dvh;margin:0;padding:16px;background:#f3f6f8;color:#143740;font:14px/1.45 system-ui,sans-serif}
+main{width:min(100%,400px);padding:24px;border:1px solid #dce5e8;border-radius:12px;background:white;box-shadow:0 4px 18px #1437400c}
+.account-heading{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.account-heading img{object-fit:contain;flex:none}
+h1{margin:0;font-size:clamp(1.15rem,4vw,1.5rem);line-height:1.2;letter-spacing:-.02em}
+h2{font-size:15px;margin:0 0 10px}
+form,label{display:grid}
+form{gap:10px}
+form+form{margin-top:12px}
+label{gap:4px;font-size:13px;font-weight:650}
+input,button,.table-action,.success-link{min-height:34px;padding:5px 10px;border-radius:7px;font:inherit;transition:background-color .18s,border-color .18s}
+input{width:100%;min-width:0;border:1px solid #b8cbd1;color:inherit;background:white}
+button,.success-link{border:1px solid #08695c;background:#08695c;color:white;font-size:13px;font-weight:650;cursor:pointer}
+button:not(:disabled):hover,.success-link:hover{border-color:#075b50;background:#075b50}
+button:disabled{cursor:wait;opacity:.8}
+button.password-visibility{justify-self:start;border-color:transparent;background:transparent;color:#155566}
+button.password-visibility:hover{border-color:transparent;background:#edf5f7}
+small{color:#425d68;font-size:12px;font-weight:400}
+a{color:#155566}
+:where(input,a,button,[tabindex]):focus-visible{outline:2px solid #247b8c;outline-offset:2px}
+.message{margin:0 0 14px;padding:8px 10px;border:1px solid #d8e8eb;border-radius:7px;background:#edf5f7}
+.message[role=alert]{color:#8e2930;border-color:#f2d7da;background:#fff5f5}
+main.wide{width:min(100%,980px);align-self:start;margin-top:clamp(0px,3vh,24px)}
+.users-layout{display:grid;grid-template-columns:minmax(0,238px) minmax(0,1fr);gap:20px;align-items:start}
+.user-editor{padding:12px;border:1px solid #dce5e8;border-radius:8px;background:#f8fafb}
+.user-editor button{justify-self:start}
+.user-editor p{margin:0 0 10px}
+.user-editor form+p,.account-back{margin:14px 0 0}
+.table-wrap{overflow:auto;border:1px solid #dce5e8;border-radius:8px}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:13px}
+th,td{padding:7px 9px;border-bottom:1px solid #e7eef0}
+thead{background:#edf5f7}
+tbody tr:last-child>*{border-bottom:0}
+tbody tr:hover{background:#f6fafb}
+th[scope=row],.account-status{overflow-wrap:anywhere}
+.table-action,.success-link{display:inline-flex;align-items:center;text-decoration:none}
+.table-action{min-height:28px;padding:3px 7px;white-space:nowrap;border:1px solid #cbdade;background:#fff;font-size:12px}
+.table-action:hover{background:#edf5f7}
+.success-mark{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#dff5e6;color:#17653a;font-size:20px}
+.success-link{justify-content:center}
+main,.message{animation:reveal .2s ease-out}
+.pending button[type=submit]::before{content:'';display:inline-block;width:.75em;height:.75em;margin-right:.5em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes reveal{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@keyframes spin{to{transform:rotate(1turn)}}
+@media(max-width:740px){
+  .users-layout{grid-template-columns:minmax(0,1fr);gap:14px}
+}
+@media(max-width:560px){
+  body{padding:12px}
+  main{padding:14px}
+  input,button,.table-action,.success-link{min-height:44px}
+  th,td{padding-inline:6px}
+  td .table-action{white-space:normal}
+}
+@media(prefers-reduced-motion:reduce){
+  main,.message,.pending button[type=submit]::before{animation:none}
+  input,button,.table-action,.success-link{transition:none}
+}
 </style>
-<main${users ? ' class="wide"' : ''}><img src="/gpp-logo.png" width="92" height="50" alt="GPP">${saved ? '<span class="success-mark" aria-hidden="true">✓</span>' : ''}<h1>${title}</h1>
+<main${users ? ' class="wide"' : ''}><header class="account-heading"><img src="/gpp-logo.png" width="56" height="31" alt="GPP">${saved ? '<span class="success-mark" aria-hidden="true">✓</span>' : ''}<h1>${title}</h1></header>
 ${message ? `<p class="message" role="${status >= 400 ? 'alert' : 'status'}">${message}</p>` : ''}
 ${temporary ? '<p>Ganti kata sandi sementara untuk melanjutkan ke AR Monitor.</p>' : ''}
 ${saved ? `<p role="status">Kata sandi untuk <strong>${accountName}</strong> sudah tersimpan. Masuk kembali dengan kata sandi baru.</p>
@@ -82,7 +131,7 @@ ${changing ? '<label>Ulangi kata sandi baru<input type="password" name="confirmP
 ${login ? '<button type="button" class="password-visibility" aria-controls="account-password" hidden>Tampilkan kata sandi</button>' : ''}
 <button>${action}</button></form>
 ${login ? '<script>const toggle = document.querySelector(".password-visibility"); const field = document.getElementById("account-password"); toggle.hidden = false; toggle.addEventListener("click", () => { const show = field.type === "password"; field.type = show ? "text" : "password"; toggle.textContent = show ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"; });</script>' : ''}
-`}${temporary ? '<form method="post" action="/logout"><button>Keluar</button></form>' : login || saved ? '' : '<p><a href="/">Kembali ke AR Monitor</a></p>'}</main>
+`}${temporary ? '<form method="post" action="/logout"><button>Keluar</button></form>' : login || saved ? '' : '<p class="account-back"><a href="/">Kembali ke AR Monitor</a></p>'}</main>
 <script>
 document.querySelectorAll('form[method=post]').forEach(form => {
   const button = form.querySelector('button:not([type=button])');
