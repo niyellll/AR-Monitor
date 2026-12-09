@@ -259,7 +259,7 @@ export default async function handler(req, res) {
     const html = (await readFile(dashboard, 'utf8'))
       .replace('src="gpp-logo.png"', 'src="/gpp-logo.png"')
       .replace('href="gpp-logo.png"', 'href="/gpp-logo.png"')
-      .replace('<small>Monitoring piutang penjualan</small><!-- account-nav -->', `<nav class="account-nav" aria-label="Akun"><a class="btn" href="/password">Ubah kata sandi</a>${account.role === 'admin' ? '<a class="btn" href="/users">Kelola pengguna</a>' : ''}<form method="post" action="/logout"><button class="btn danger">Keluar</button></form></nav>`);
+      .replace('<!-- account-nav -->', `<details class="account-menu"><summary>Akun</summary><nav class="account-nav" aria-label="Akun"><a class="btn" href="/password">Ubah kata sandi</a>${account.role === 'admin' ? '<a class="btn" href="/users">Kelola pengguna</a>' : ''}<form method="post" action="/logout"><button class="btn danger">Keluar</button></form></nav></details>`);
     return res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html);
   } catch (error) {
     console.error('AR Monitor request failed', error.code ?? error.name);
