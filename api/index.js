@@ -55,9 +55,9 @@ function formPage(res, page, message = '', status = 200, username = '', { conten
 <html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title} · GPP</title><link rel="icon" href="/gpp-logo.png">
 <style>
-*{box-sizing:border-box}body{display:grid;place-items:center;min-height:100dvh;margin:0;padding:20px;background:#eaf0f3;color:#143740;font:16px system-ui,sans-serif}
+*{box-sizing:border-box}body{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;min-height:100dvh;margin:0;padding:20px;background:#eaf0f3;color:#143740;font:16px system-ui,sans-serif}
 main{width:min(100%,440px);padding:32px;border:1px solid #cddce2;border-radius:18px;background:white;box-shadow:0 18px 56px #14374016}
-img{object-fit:contain}h1{margin:12px 0 24px;font-size:clamp(1.5rem,6vw,2rem)}form,label{display:grid;gap:8px}form{gap:16px}
+img{object-fit:contain}h1{margin:12px 0 24px;font-size:clamp(1.5rem,6vw,2rem)}form,label{display:grid;gap:8px}form{gap:16px}form+form{margin-top:16px}input{min-width:0}
 .password-visibility{background:transparent;color:#155566;padding:0;text-align:left;justify-self:start;font-size:.9em}
 input,button{padding:11px 12px;border-radius:8px;font:inherit}input{border:1px solid #a8bec8}button{background:#143740;color:white;border:0;font-weight:700;cursor:pointer}
 small{color:#425d68}.message{padding:10px;border-radius:8px;background:#edf5f7}a{color:#155566}
