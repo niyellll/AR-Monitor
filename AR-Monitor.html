@@ -595,7 +595,14 @@ function exportValues(row, formatMoney = n => n) {
     formatMoney(finalBalance(row)),paymentStatus(row)];
 }
 async function exportReport(type) {
+  const buttons = [byId('export-pdf'), byId('export-excel')];
+  const active = type === 'xlsx' ? buttons[1] : buttons[0];
+  buttons.forEach(button => { button.disabled = true; });
+  active.classList.add('processing');
+  const label = type === 'xlsx' ? 'Excel' : 'PDF';
+  message('Menyiapkan laporan ' + label + '…');
   try {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     await ensureVendor(type === 'xlsx' ? 'xlsx' : 'pdf');
     const {table, total} = report(data,branch.value,selectedSales);
     const safe = value => value.replace(/[^\p{L}\p{N}_-]+/gu,'_');
@@ -639,8 +646,12 @@ async function exportReport(type) {
       });
       doc.save(filename+'.pdf');
     }
+    message('Unduhan laporan ' + label + ' dimulai.');
   } catch {
     message('Ekspor gagal. Coba unduh laporan kembali.',true);
+  } finally {
+    active.classList.remove('processing');
+    buttons.forEach(button => { button.disabled = false; });
   }
 }
 
@@ -670,9 +681,17 @@ function sortedCodes(values) {
 function options(select, values) {
   select.replaceChildren(...sortedCodes(values).map(value => element('option',value)));
 }
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+function showUpdate(node) {
+  if (reduceMotion.matches) return;
+  node.getAnimations().forEach(animation => animation.cancel());
+  node.animate([{opacity:.55, transform:'translateY(3px)'},{opacity:1, transform:'translateY(0)'}],
+    {duration:200, easing:'ease-out'});
+}
 function message(content, error = false) {
   status.textContent = content;
   status.classList.toggle('error',error);
+  showUpdate(status);
 }
 function setData(rows, name, info) {
   data = rows;
@@ -736,7 +755,10 @@ function render() {
     action.append(state);
     const refreshAction = () => {
       render();
-      byId('rows').rows[trIndex]?.lastElementChild?.querySelector('button')?.focus();
+      const updatedAction = byId('rows').rows[trIndex]?.lastElementChild;
+      updatedAction?.querySelector('button')?.focus();
+      if (updatedAction) showUpdate(updatedAction);
+      showUpdate(byId('amount-final'));
     };
     const addAction = (label, handler) => {
       const button = element('button',label,'btn settle');
@@ -768,6 +790,7 @@ function render() {
     return card;
   }));
   if (!highlights.length) byId('cards').append(element('p','Belum ada piutang dengan BALANCE positif.','panel empty'));
+  showUpdate(byId('cards'));
 }
 const dialog = byId('payment-dialog');
 const paymentInput = byId('payment-amount');
@@ -891,6 +914,7 @@ byId('file').addEventListener('change', async event => {
   const input = event.target, file = input.files[0];
   if (!file) return;
   byId('upload').disabled = byId('demo').disabled = true;
+  byId('upload').classList.add('processing');
   try {
     if (!/\.xlsx$/i.test(file.name)) throw Error('Pilih file Excel .xlsx.');
     if (file.size > 15000000) throw Error('Batas ukuran file adalah 15 MB.');
@@ -902,7 +926,11 @@ byId('file').addEventListener('change', async event => {
     setData(rows,file.name,format.format(rows.length) + ' baris berhasil dimuat. Pilih cabang dan kode salesman.');
   } catch(error) {
     message('Unggahan gagal. ' + (error instanceof Error ? error.message : 'File tidak dapat dibaca.') + ' Data sebelumnya masih aktif.',true);
-  } finally { input.value = ''; byId('upload').disabled = byId('demo').disabled = false; }
+  } finally {
+    input.value = '';
+    byId('upload').classList.remove('processing');
+    byId('upload').disabled = byId('demo').disabled = false;
+  }
 });
 byId('template').addEventListener('click',() => {
   const link = element('a','');
@@ -913,4 +941,12 @@ byId('template').addEventListener('click',() => {
 byId('export-pdf').addEventListener('click',() => exportReport('pdf'));
 byId('export-excel').addEventListener('click',() => exportReport('xlsx'));
 reset();
-</script><style>#more[hidden]{display:none}#payment-dialog{width:min(440px,calc(100% - 32px));border:1px solid #dce5e8;border-radius:15px;padding:22px;color:inherit}#payment-dialog::backdrop{background:#102d3577}#payment-title{margin:0}#payment-form label{display:block;font-weight:700;margin:18px 0 6px}#payment-amount{width:100%;padding:10px;border:1px solid #bdced2;border-radius:8px}#payment-error{color:#a12926;font-size:14px}.summary{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:15px 20px;flex-wrap:wrap}.summary strong{font-size:clamp(23px,3vw,32px);letter-spacing:-.035em}.export{gap:7px}.export svg{width:22px;height:22px}.pdf{color:#a32b32}.excel{color:#087451}.settle{min-height:34px;padding:5px 9px;margin-left:8px}.payment{font-size:13px;font-weight:700;color:#6a4b12}.payment[data-state="Lunas"]{color:#006747}.payment[data-state="Saldo kredit"]{color:#4a656c}</style></body></html>
+</script><style>#more[hidden]{display:none}#payment-dialog{width:min(440px,calc(100% - 32px));border:1px solid #dce5e8;border-radius:15px;padding:22px;color:inherit}#payment-dialog::backdrop{background:#102d3577}#payment-title{margin:0}#payment-form label{display:block;font-weight:700;margin:18px 0 6px}#payment-amount{width:100%;padding:10px;border:1px solid #bdced2;border-radius:8px}#payment-error{color:#a12926;font-size:14px}.summary{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:15px 20px;flex-wrap:wrap}.summary strong{font-size:clamp(23px,3vw,32px);letter-spacing:-.035em}.export{gap:7px}.export svg{width:22px;height:22px}.pdf{color:#a32b32}.excel{color:#087451}.settle{min-height:34px;padding:5px 9px;margin-left:8px}.payment{font-size:13px;font-weight:700;color:#6a4b12}.payment[data-state="Lunas"]{color:#006747}.payment[data-state="Saldo kredit"]{color:#4a656c}
+.btn,.account-nav a,.account-nav button{transition:background-color .18s,border-color .18s,box-shadow .18s}
+.btn:focus-visible,.account-nav :is(a,button):focus-visible{outline:2px solid #247b8c;outline-offset:3px}
+.btn.processing::after{content:'';width:.8em;height:.8em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;display:inline-block;animation:ar-spin .7s linear infinite}
+#payment-dialog[open]{animation:ar-enter .2s ease-out}
+@keyframes ar-spin{to{transform:rotate(1turn)}}
+@keyframes ar-enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.btn,.account-nav :is(a,button),#payment-dialog[open],.btn.processing::after{animation:none;transition:none}}
+</style></body></html>

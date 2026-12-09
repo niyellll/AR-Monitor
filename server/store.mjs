@@ -44,7 +44,7 @@ export async function authenticate(username, password) {
   ensureConfigured();
   await demoReady;
   const account = database
-    ? (await database.query('select username, role, password_hash from ar_monitor.accounts where username = $1', [username])).rows[0]
+    ? (await database.query('select username, role, password_hash, must_change_password from ar_monitor.accounts where username = $1', [username])).rows[0]
     : demoAccounts.get(username);
   const expected = account?.password_hash ?? '00000000000000000000000000000000:' + '00'.repeat(64);
   const actual = await passwordHash(password, expected.split(':')[0]);
@@ -96,18 +96,31 @@ export async function startSession(account) {
 export async function changePassword(username, currentPassword, newPassword) {
   const account = await authenticate(username, currentPassword);
   if (!account) return false;
+  return replacePassword(username, newPassword, account.password_hash);
+}
+
+export async function resetPassword(username, newPassword) {
+  return replacePassword(username, newPassword);
+}
+
+async function replacePassword(username, newPassword, previousHash) {
   const newHash = await passwordHash(newPassword);
+  const temporary = previousHash === undefined;
   if (database) return inTransaction(async client => {
     const updated = await client.query(
-      'update ar_monitor.accounts set password_hash = $1 where username = $2 and password_hash = $3',
-      [newHash, username, account.password_hash]
+      `update ar_monitor.accounts
+       set password_hash = $1, must_change_password = $2
+       where username = $3 and
+         (($4::text is null and role = 'user') or password_hash = $4)`,
+      [newHash, temporary, username, previousHash ?? null]
     );
     if (!updated.rowCount) return false;
     await client.query('delete from ar_monitor.sessions where username = $1', [username]);
     return true;
   });
-  if (demoAccounts.get(username)?.password_hash !== account.password_hash) return false;
-  demoAccounts.set(username, { ...account, password_hash: newHash });
+  const account = demoAccounts.get(username);
+  if (!account || (temporary ? account.role !== 'user' : account.password_hash !== previousHash)) return false;
+  demoAccounts.set(username, { ...account, password_hash: newHash, must_change_password: temporary });
   for (const [key, session] of demoSessions) {
     if (session.username === username) demoSessions.delete(key);
   }
@@ -119,7 +132,7 @@ export async function readSession(token) {
   ensureConfigured();
   const key = digest(token);
   if (database) return (await database.query(
-    'select a.username, a.role from ar_monitor.sessions s join ar_monitor.accounts a using (username) where s.token_hash = $1 and s.expires_at > now()',
+    'select a.username, a.role, a.must_change_password from ar_monitor.sessions s join ar_monitor.accounts a using (username) where s.token_hash = $1 and s.expires_at > now()',
     [key]
   )).rows[0] ?? null;
   const session = demoSessions.get(key);
@@ -132,6 +145,17 @@ export async function endSession(token) {
   const key = digest(token);
   if (database) await database.query('delete from ar_monitor.sessions where token_hash = $1', [key]);
   else demoSessions.delete(key);
+}
+
+export async function listAccounts() {
+  ensureConfigured();
+  await demoReady;
+  if (database) return (await database.query(
+    'select username, role, must_change_password from ar_monitor.accounts order by username'
+  )).rows;
+  return [...demoAccounts.values()].map(({ username, role, must_change_password }) => ({
+    username, role, must_change_password,
+  })).sort((left, right) => left.username.localeCompare(right.username));
 }
 
 export async function createAccount(username, password) {

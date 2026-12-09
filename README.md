@@ -31,4 +31,4 @@ Ekspor PDF membundel [jsPDF](LICENSE-jsPDF.txt) dan [jsPDF-AutoTable](LICENSE-js
 Jalankan `npm ci` lalu `npm run dev` dan buka `http://127.0.0.1:3017`.
 Untuk uji coba lokal, gunakan `user123` atau `admin123` dengan kata sandi yang sama dengan nama pengguna. Akun tambahan di mode lokal disimpan sementara sampai server dihentikan.
 
-Produksi membutuhkan `AR_DATABASE_URL` dengan akses ke skema PostgreSQL `ar_monitor`. Akun produksi memakai kata sandi unik. Admin dapat membuka **Tambah pengguna** di bagian atas halaman. Akun yang dibuat dari menu tersebut memiliki akses pengguna.
+Produksi membutuhkan `AR_DATABASE_URL` dengan akses ke skema PostgreSQL `ar_monitor`. Terapkan migrasi di `supabase/migrations` sebelum deploy. Admin dapat membuka **Kelola pengguna** untuk melihat daftar akun, menambah pengguna, atau mereset kata sandi akun pengguna. Reset mengakhiri sesi lama dan mewajibkan pengguna mengganti kata sandi sementara saat masuk kembali.
