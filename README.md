@@ -8,7 +8,7 @@ Aplikasi monitoring piutang salesman berdasarkan kode cabang dan kode SLS/SR.
 2. Untuk percobaan, gunakan data simulasi yang langsung tampil saat aplikasi dibuka.
 3. Untuk data sendiri, isi [template Excel](Template-AR-Salesman.xlsx), klik **Unggah Excel**, lalu pilih kode cabang dan kode SLS/SR.
 
-Daftar menampilkan SLS, SLSNAME, CUSTNAME, AGE, AMOUNT, dan BALANCE, dengan AGE terbesar di atas. Highlight menampilkan hingga tiga baris dengan BALANCE positif terbesar. Pada saldo yang sama, AGE yang lebih tinggi didahulukan.
+Daftar menampilkan SLS, SLSNAME, CUSTNAME, No. Faktur, AGE, AMOUNT, dan BALANCE, dengan AGE terbesar di atas. Highlight menampilkan hingga tiga baris dengan BALANCE positif terbesar. Pada saldo yang sama, AGE yang lebih tinggi didahulukan.
 
 Klik **Tandai lunas** untuk membuat saldo akhir baris menjadi nol dan memperbarui prioritas. **Bayar sebagian** menerima nominal hingga sisa saldo. Jika saldo masih tersisa, statusnya **Dibayar sebagian**. **Batalkan pembayaran terakhir** mengembalikan saldo sebelum pembayaran terakhir. **Amount akhir** menjumlahkan saldo positif pada filter aktif. Nominal AMOUNT awal tetap terlihat.
 
@@ -36,3 +36,5 @@ Produksi membutuhkan `AR_DATABASE_URL` dengan akses ke skema PostgreSQL `ar_moni
 ## Akses per sales
 
 Di **Kelola pengguna**, admin mengisi kode cabang dan kode SR saat membuat akun, atau memakai **Atur SR** untuk akun lama. Akun lama tanpa penetapan akses tidak menerima data. Setelah unggah Excel, admin memilih cabang dan SR, lalu menekan **Terbitkan laporan SR ini** untuk mengganti snapshot pasangan tersebut. Sales melihat dan mengekspor snapshot miliknya. Laporan cabang atau SR lain tidak dikirim oleh endpoint pengguna. Batas snapshot per pasangan adalah 3 MB. Pencatatan pembayaran interaktif tetap berlaku di halaman yang sedang dibuka.
+
+Kolom `invoice` pada workbook disalin sebagai nomor faktur. Jika nama sales kosong, aplikasi memakai nama yang konsisten dari kode cabang dan SR yang sama dalam file, atau menampilkan kode SR. Workbook lama tanpa nomor faktur tetap bisa dibuka.

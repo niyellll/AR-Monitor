@@ -17,9 +17,10 @@ export function validateSalesReport(input) {
     if (!row || normalizeCode(row.CABANG) !== scope.branch_code || normalizeCode(row.SLS) !== scope.sales_code ||
         typeof row.SLSNAME !== 'string' || !row.SLSNAME.trim() || row.SLSNAME.length > 250 ||
         typeof row.CUSTNAME !== 'string' || !row.CUSTNAME.trim() || row.CUSTNAME.length > 2000 ||
+        (row.INVOICE != null && (typeof row.INVOICE !== 'string' || row.INVOICE.length > 250)) ||
         !Number.isSafeInteger(row.AGE) || !Number.isFinite(row.AMOUNT) || !Number.isFinite(row.BALANCE)) return null;
     rows.push({CABANG:scope.branch_code,SLS:scope.sales_code,SLSNAME:row.SLSNAME,CUSTNAME:row.CUSTNAME,
-      AGE:row.AGE,AMOUNT:row.AMOUNT,BALANCE:row.BALANCE});
+      INVOICE:row.INVOICE?.trim() ?? '',AGE:row.AGE,AMOUNT:row.AMOUNT,BALANCE:row.BALANCE});
   }
   return { ...scope, rows };
 }
