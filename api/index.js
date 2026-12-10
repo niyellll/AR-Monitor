@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import {
-  allowLogin, authenticate, changePassword, createAccount, endSession, listAccounts, readSession, resetPassword, sessionAge, startSession,
+  allowLogin, assignSalesScope, authenticate, changePassword, createAccount, endSession, listAccounts, readSalesReport, readSession, resetPassword, saveSalesReport, sessionAge, startSession,
 } from '../server/store.mjs';
+import { reportLimit, salesScope, validateSalesReport } from '../server/report.mjs';
 
 const minChangedPasswordLength = 6;
 const minAdminPasswordLength = 12;
@@ -12,14 +13,28 @@ function redirect(res, path) {
   res.writeHead(303, { Location: path }).end();
 }
 
-async function usersPage(res, message = '', status = 200, resetTarget = '') {
+async function usersPage(res, message = '', status = 200, resetTarget = '', scopeTarget = '') {
   const accounts = (await listAccounts()).filter(account => userPattern.test(account.username));
   const target = accounts.find(account => account.username === resetTarget && account.role === 'user');
+  const assignment = accounts.find(account => account.username === scopeTarget && account.role === 'user');
+  const scopeLabel = account => {
+    const scope = salesScope(account.branch_code, account.sales_code);
+    return scope ? `${scope.branch_code} / ${scope.sales_code}` : 'Belum ditetapkan';
+  };
+  const scopeFields = (branch = '', sales = '') => `
+<label>Kode cabang<input name="branch" value="${branch}" maxlength="32" required></label>
+<label>Kode SR<input name="sales" value="${sales}" maxlength="32" required></label>`;
   const rows = accounts.map(account => `
-<tr><th scope="row">${account.username}</th><td>${account.role === 'admin' ? 'Admin' : 'Pengguna'}</td>
+<tr><th scope="row">${account.username}</th><td>${account.role === 'admin' ? 'Admin' : scopeLabel(account)}</td>
 <td class="account-status">${account.must_change_password ? 'Wajib ganti kata sandi' : 'Aktif'}</td>
-<td>${account.role === 'user' ? `<a class="table-action" href="/users?reset=${encodeURIComponent(account.username)}" aria-label="Reset kata sandi ${account.username}">Reset kata sandi</a>` : '—'}</td></tr>`).join('');
-  const controls = target ? `
+<td>${account.role === 'user' ? `<a class="table-action" href="/users?reset=${encodeURIComponent(account.username)}" aria-label="Reset kata sandi ${account.username}">Reset kata sandi</a> <a class="table-action" href="/users?scope=${encodeURIComponent(account.username)}">Atur SR</a>` : '—'}</td></tr>`).join('');
+  const assigned = assignment && salesScope(assignment.branch_code, assignment.sales_code);
+  const controls = assignment ? `
+<h2>Atur akses ${assignment.username}</h2>
+<form method="post" action="/users">
+<input type="hidden" name="scopeAccount" value="${assignment.username}">
+${scopeFields(assigned?.branch_code, assigned?.sales_code)}
+<button>Simpan akses</button></form><p><a href="/users">Batal</a></p>` : target ? `
 <h2>Reset kata sandi</h2>
 <p>Buat kata sandi sementara untuk <strong>${target.username}</strong>. Sesi akun tersebut akan berakhir. Pengguna wajib mengganti kata sandi saat masuk kembali.</p>
 <form method="post" action="/users">
@@ -31,6 +46,7 @@ async function usersPage(res, message = '', status = 200, resetTarget = '') {
 <h2>Tambah pengguna</h2>
 <form method="post" action="/users">
 <label>Nama pengguna<input name="username" autocomplete="off" maxlength="32" required></label>
+${scopeFields()}
 <label>Kata sandi<input type="password" name="password" autocomplete="new-password" minlength="${minAdminPasswordLength}" maxlength="128" required></label>
 <button>Simpan pengguna</button></form>`;
   return formPage(res, 'users', message, status, '', { content: `
@@ -165,6 +181,23 @@ async function form(req) {
   return new URLSearchParams(body);
 }
 
+async function reportBody(req) {
+  if (!req.headers['content-type']?.startsWith('application/json')) return null;
+  if (Number(req.headers['content-length']) > reportLimit) return null;
+  if (req.body !== undefined) {
+    const text = typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
+    return Buffer.byteLength(text) <= reportLimit ? JSON.parse(text) : null;
+  }
+  const parts = [];
+  let size = 0;
+  for await (const part of req) {
+    size += part.length;
+    if (size > reportLimit) return null;
+    parts.push(part);
+  }
+  return JSON.parse(Buffer.concat(parts).toString('utf8'));
+}
+
 function cookie(value, age) {
   const secure = process.env.AR_LOCAL_DEMO === '1' && !process.env.VERCEL ? '' : '; Secure';
   const name = secure ? '__Host-ar-session' : 'ar-session';
@@ -236,10 +269,30 @@ export default async function handler(req, res) {
       return formPage(res, 'password-saved', '', 200, account.username);
     }
     if (account.must_change_password) return redirect(res, '/password');
+    if (path === '/report') {
+      if (post) {
+        if (account.role !== 'admin') return res.writeHead(403).end('Khusus admin.');
+        const report = validateSalesReport(await reportBody(req).catch(() => null));
+        if (!report) return res.writeHead(400).end('Data atau ukuran laporan tidak valid.');
+        await saveSalesReport(report);
+        return res.writeHead(204).end();
+      }
+      const scope = account.role === 'user' && salesScope(account.branch_code, account.sales_code);
+      if (!scope) return res.writeHead(403).end('Akses SR belum ditetapkan oleh admin.');
+      const rows = await readSalesReport(account, token);
+      return res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify(rows));
+    }
     if (path === '/users') {
       if (account.role !== 'admin') return res.writeHead(403).end('Menu ini khusus admin.');
-      if (!post) return await usersPage(res, '', 200, url.searchParams.get('reset'));
+      if (!post) return await usersPage(res, '', 200, url.searchParams.get('reset'), url.searchParams.get('scope'));
       const data = await form(req);
+      const scopeAccount = data?.get('scopeAccount') ?? '';
+      const scope = salesScope(data?.get('branch'), data?.get('sales'));
+      if (scopeAccount) {
+        if (!userPattern.test(scopeAccount) || !scope) return await usersPage(res, 'Masukkan kode cabang dan SR yang valid.', 400, '', scopeAccount);
+        if (!await assignSalesScope(scopeAccount, scope)) return await usersPage(res, 'Akun sales tidak ditemukan.', 404);
+        return await usersPage(res, 'Akses SR tersimpan. Sesi lama telah diakhiri.');
+      }
       const reset = data?.get('reset') ?? '';
       const username = reset || data?.get('username')?.trim().toLowerCase() || '';
       const password = data?.get('password') ?? '';
@@ -252,14 +305,15 @@ export default async function handler(req, res) {
         if (!await resetPassword(username, password)) return await usersPage(res, 'Akun pengguna untuk reset tidak ditemukan.', 404);
         return await usersPage(res, 'Kata sandi sementara berhasil disimpan. Sesi sebelumnya sudah berakhir.');
       }
-      if (!await createAccount(username, password)) return await usersPage(res, 'Nama pengguna sudah digunakan.', 409);
+      if (!scope) return await usersPage(res, 'Masukkan kode cabang dan SR yang valid.', 400);
+      if (!await createAccount(username, password, scope)) return await usersPage(res, 'Nama pengguna sudah digunakan.', 409);
       return await usersPage(res, 'Pengguna berhasil ditambahkan.');
     }
     if (post || !['/', '/AR-Monitor.html', '/api/index'].includes(path)) return res.writeHead(404).end();
     const html = (await readFile(dashboard, 'utf8'))
       .replace('src="gpp-logo.png"', 'src="/gpp-logo.png"')
       .replace('href="gpp-logo.png"', 'href="/gpp-logo.png"')
-      .replace('<!-- account-nav -->', `<details class="account-menu"><summary>Akun</summary><nav class="account-nav" aria-label="Akun"><a class="btn" href="/password">Ubah kata sandi</a>${account.role === 'admin' ? '<a class="btn" href="/users">Kelola pengguna</a>' : ''}<form method="post" action="/logout"><button class="btn danger">Keluar</button></form></nav></details>`);
+      .replace('<!-- account-nav -->', `<span hidden id="ar-account-mode" data-mode="${account.role === 'admin' ? 'admin' : 'sales'}"></span><details class="account-menu"><summary>Akun</summary><nav class="account-nav" aria-label="Akun"><a class="btn" href="/password">Ubah kata sandi</a>${account.role === 'admin' ? '<a class="btn" href="/users">Kelola pengguna</a>' : ''}<form method="post" action="/logout"><button class="btn danger">Keluar</button></form></nav></details>`);
     return res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html);
   } catch (error) {
     console.error('AR Monitor request failed', error.code ?? error.name);

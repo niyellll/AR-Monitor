@@ -20,7 +20,7 @@
       "handle": "filesystem"
     },
     {
-      "src": "/(?:AR-Monitor\\.html|login|logout|users|password)?",
+      "src": "/(?:AR-Monitor\\.html|login|logout|users|password|report)?",
       "dest": "/api/index"
     }
   ]

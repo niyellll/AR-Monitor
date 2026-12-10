@@ -28,6 +28,7 @@ database?.on('error', () => console.error('AR Monitor database connection interr
 const local = process.env.AR_LOCAL_DEMO === '1' && !process.env.VERCEL;
 const demoAccounts = new Map();
 const demoSessions = new Map();
+const demoReports = new Map();
 const demoReady = local && Promise.all(['user123', 'admin123'].map(async username => {
   demoAccounts.set(username, {
     username,
@@ -132,7 +133,7 @@ export async function readSession(token) {
   ensureConfigured();
   const key = digest(token);
   if (database) return (await database.query(
-    'select a.username, a.role, a.must_change_password from ar_monitor.sessions s join ar_monitor.accounts a using (username) where s.token_hash = $1 and s.expires_at > now()',
+    'select a.username, a.role, a.must_change_password, a.branch_code, a.sales_code from ar_monitor.sessions s join ar_monitor.accounts a using (username) where s.token_hash = $1 and s.expires_at > now()',
     [key]
   )).rows[0] ?? null;
   const session = demoSessions.get(key);
@@ -151,21 +152,21 @@ export async function listAccounts() {
   ensureConfigured();
   await demoReady;
   if (database) return (await database.query(
-    'select username, role, must_change_password from ar_monitor.accounts order by username'
+    'select username, role, must_change_password, branch_code, sales_code from ar_monitor.accounts order by username'
   )).rows;
-  return [...demoAccounts.values()].map(({ username, role, must_change_password }) => ({
-    username, role, must_change_password,
+  return [...demoAccounts.values()].map(({ username, role, must_change_password, branch_code, sales_code }) => ({
+    username, role, must_change_password, branch_code, sales_code,
   })).sort((left, right) => left.username.localeCompare(right.username));
 }
 
-export async function createAccount(username, password) {
+export async function createAccount(username, password, scope) {
   const password_hash = await passwordHash(password);
   if (database) return (await database.query(
-    "insert into ar_monitor.accounts (username, role, password_hash) values ($1, 'user', $2) on conflict (username) do nothing",
-    [username, password_hash]
+    "insert into ar_monitor.accounts (username, role, password_hash, branch_code, sales_code) values ($1, 'user', $2, $3, $4) on conflict (username) do nothing",
+    [username, password_hash, scope.branch_code, scope.sales_code]
   )).rowCount === 1;
   if (demoAccounts.has(username)) return false;
-  demoAccounts.set(username, { username, role: 'user', password_hash });
+  demoAccounts.set(username, { username, role: 'user', password_hash, ...scope });
   return true;
 }
 
@@ -181,4 +182,39 @@ export async function allowLogin(ip) {
     returning attempts`, [digest(ip)]);
   if (result.rows[0].attempts === 1) await database.query('delete from ar_monitor.login_limits where expires_at <= now()');
   return result.rows[0].attempts <= 15;
+}
+
+export async function assignSalesScope(username, scope) {
+  if (database) return inTransaction(async client => {
+    const result = await client.query(
+      "update ar_monitor.accounts set branch_code = $2, sales_code = $3 where username = $1 and role = 'user'",
+      [username, scope.branch_code, scope.sales_code]
+    );
+    if (!result.rowCount) return false;
+    await client.query('delete from ar_monitor.sessions where username = $1', [username]);
+    return true;
+  });
+  const account = demoAccounts.get(username);
+  if (!account || account.role !== 'user') return false;
+  demoAccounts.set(username, { ...account, ...scope });
+  for (const [key, session] of demoSessions) if (session.username === username) demoSessions.delete(key);
+  return true;
+}
+
+export async function readSalesReport(account, token) {
+  if (database) return (await database.query(`
+    select r.rows from ar_monitor.sessions s join ar_monitor.accounts a using (username)
+    join ar_monitor.sales_reports r on r.branch_code = a.branch_code and r.sales_code = a.sales_code
+    where s.token_hash = $1 and s.expires_at > now() and a.role = 'user' and not a.must_change_password
+  `, [digest(token)])).rows[0]?.rows ?? [];
+  return demoReports.get(JSON.stringify([account.branch_code, account.sales_code])) ?? [];
+}
+
+export async function saveSalesReport(report) {
+  const {branch_code, sales_code, rows} = report;
+  if (database) await database.query(`
+    insert into ar_monitor.sales_reports (branch_code,sales_code,rows) values ($1,$2,$3::jsonb)
+    on conflict (branch_code,sales_code) do update set rows=excluded.rows, updated_at=now()
+  `, [branch_code,sales_code,JSON.stringify(rows)]);
+  else demoReports.set(JSON.stringify([branch_code,sales_code]),rows);
 }

@@ -1020,5 +1020,62 @@ byId('template').addEventListener('click',() => {
 });
 byId('export-pdf').addEventListener('click',() => exportReport('pdf'));
 byId('export-excel').addEventListener('click',() => exportReport('xlsx'));
-reset();
+async function loadAssignedReport() {
+  byId('upload').remove();
+  byId('file').remove();
+  byId('demo').remove();
+  byId('template').remove();
+  branch.disabled = true;
+  sales.disabled = true;
+  message('Memuat laporan piutang…');
+  try {
+    const response = await fetch('/report', {cache:'no-store'});
+    if (response.redirected) { location.assign('/login'); return; }
+    if (!response.ok) throw Error(response.status === 403 ? 'Hubungi admin untuk menetapkan kode cabang dan SR.' : 'Laporan gagal dimuat.');
+    const rows = await response.json();
+    setData(rows, 'Laporan dari admin', rows.length ? format.format(rows.length) + ' baris piutang.' : 'Admin belum menerbitkan laporan untuk akun ini.');
+    sales.disabled = true;
+  } catch (error) {
+    message(error.message, true);
+  }
+}
+
+function setupReportPublisher() {
+  const publish = element('button','Terbitkan laporan SR ini','btn');
+  publish.type = 'button';
+  byId('upload').after(publish);
+  publish.addEventListener('click', async () => {
+    const scope = {branch:branch.value, sales:selectedSales};
+    const rows = data.filter(row => key(row.CABANG) === key(scope.branch) && key(row.SLS) === key(scope.sales))
+      .map(row => Object.fromEntries(fields.map(field => [field,row[field]])));
+    if (!rows.length || byId('source').textContent === 'Data contoh') {
+      message('Unggah file Excel asli, lalu pilih cabang dan kode SR.',true);
+      return;
+    }
+    const body = JSON.stringify({...scope,rows});
+    if (new TextEncoder().encode(body).byteLength > 3000000) {
+      message('Laporan SR ini melebihi batas 3 MB. Hubungi admin sistem.',true);
+      return;
+    }
+    if (!confirm(`Terbitkan ${format.format(rows.length)} baris untuk cabang ${scope.branch}, SR ${scope.sales}? Ini mengganti laporan SR tersebut.`)) return;
+    publish.disabled = true;
+    try {
+      const response = await fetch('/report',{method:'POST',headers:{'Content-Type':'application/json'},body});
+      if (response.redirected) { location.assign('/login'); return; }
+      if (!response.ok) throw Error(await response.text());
+      message(`Laporan cabang ${scope.branch} / ${scope.sales} sudah diterbitkan.`);
+    } catch (error) {
+      message(error.message || 'Laporan gagal diterbitkan.', true);
+    } finally {
+      publish.disabled = false;
+    }
+  });
+}
+
+const accountMode = byId('ar-account-mode')?.dataset.mode;
+if (accountMode === 'sales') void loadAssignedReport();
+else {
+  reset();
+  if (accountMode === 'admin') setupReportPublisher();
+}
 </script></body></html>

@@ -32,3 +32,7 @@ Jalankan `npm ci` lalu `npm run dev` dan buka `http://127.0.0.1:3017`.
 Untuk uji coba lokal, gunakan `user123` atau `admin123` dengan kata sandi yang sama dengan nama pengguna. Akun tambahan di mode lokal disimpan sementara sampai server dihentikan.
 
 Produksi membutuhkan `AR_DATABASE_URL` dengan akses ke skema PostgreSQL `ar_monitor`. Terapkan migrasi di `supabase/migrations` sebelum deploy. Admin dapat membuka **Kelola pengguna** untuk melihat daftar akun, menambah pengguna, atau mereset kata sandi akun pengguna. Reset mengakhiri sesi lama dan mewajibkan pengguna mengganti kata sandi sementara saat masuk kembali.
+
+## Akses per sales
+
+Di **Kelola pengguna**, admin mengisi kode cabang dan kode SR saat membuat akun, atau memakai **Atur SR** untuk akun lama. Akun lama tanpa penetapan akses tidak menerima data. Setelah unggah Excel, admin memilih cabang dan SR, lalu menekan **Terbitkan laporan SR ini** untuk mengganti snapshot pasangan tersebut. Sales melihat dan mengekspor snapshot miliknya. Laporan cabang atau SR lain tidak dikirim oleh endpoint pengguna. Batas snapshot per pasangan adalah 3 MB. Pencatatan pembayaran interaktif tetap berlaku di halaman yang sedang dibuka.
