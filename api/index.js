@@ -29,9 +29,9 @@ async function usersPage(res, message = '', status = 200, resetTarget = '', scop
 <label>Kode cabang<input name="branch" value="${branch}" maxlength="32" required></label>
 <label data-sales-field>Kode SR (khusus sales)<input name="sales" value="${sales}" maxlength="32"></label>`;
   const rows = accounts.map(account => `
-<tr${assignment?.username === account.username ? ' class="is-editing"' : ''}><th scope="row">${account.username}</th><td>${account.role === 'admin' ? 'Admin' : scopeLabel(account)}</td>
+<tr${(assignment ?? target)?.username === account.username ? ' class="is-editing"' : ''}><th scope="row">${account.username}</th><td>${account.role === 'admin' ? 'Admin' : scopeLabel(account)}</td>
 <td class="account-status">${account.must_change_password ? 'Wajib ganti kata sandi' : 'Aktif'}</td>
-<td>${account.role === 'user' ? `<a class="table-action" href="/users?reset=${encodeURIComponent(account.username)}" aria-label="Reset kata sandi ${account.username}">Reset kata sandi</a> <a class="table-action" data-edit-access href="/users?scope=${encodeURIComponent(account.username)}#user-editor" aria-controls="user-editor" aria-label="Atur akses ${account.username}"${assignment?.username === account.username ? ' aria-current="true"' : ''}>Atur akses</a>` : '—'}</td></tr>`).join('');
+<td>${account.role === 'user' ? `<a class="table-action" data-open-editor href="/users?reset=${encodeURIComponent(account.username)}#user-editor" aria-controls="user-editor" aria-label="Reset kata sandi ${account.username}"${target?.username === account.username ? ' aria-current="true"' : ''}>Reset kata sandi</a> <a class="table-action" data-edit-access href="/users?scope=${encodeURIComponent(account.username)}#user-editor" aria-controls="user-editor" aria-label="Atur akses ${account.username}"${assignment?.username === account.username ? ' aria-current="true"' : ''}>Atur akses</a>` : '—'}</td></tr>`).join('');
   const assigned = assignment && (salesScope(assignment.branch_code, assignment.sales_code) ||
     (assignment.sales_code == null && areaScope(assignment.branch_code)));
   const controls = assignment ? `
@@ -47,7 +47,7 @@ ${scopeFields(assigned?.branch_code, assigned?.sales_code ?? '', Boolean(assigne
 <label>Kata sandi sementara<input type="password" name="password" autocomplete="new-password" minlength="${minAdminPasswordLength}" maxlength="128" required></label>
 <label>Ulangi kata sandi sementara<input type="password" name="confirmPassword" autocomplete="new-password" minlength="${minAdminPasswordLength}" maxlength="128" required></label>
 <button>Reset kata sandi</button></form>
-<p><a href="/users">Batal</a></p>` : `
+<p><a href="/users" data-close-access>Batal</a></p>` : `
 <h2 id="user-editor-heading" tabindex="-1">Tambah pengguna</h2>
 <form method="post" action="/users">
 <label>Nama pengguna<input name="username" autocomplete="off" maxlength="32" required></label>
@@ -58,7 +58,7 @@ ${scopeFields()}
 <div class="users-layout">
 <div class="editor-column">
 <p id="editor-status" class="editor-status" role="status"></p>
-<section id="user-editor" class="user-editor${assignment ? ' is-editing' : ''}" aria-labelledby="user-editor-heading">${controls}</section>
+<section id="user-editor" class="user-editor${assignment || target ? ' is-editing' : ''}" aria-labelledby="user-editor-heading">${controls}</section>
 </div>
 <section class="user-list" aria-labelledby="users-heading">
 <h2 id="users-heading">Daftar pengguna (${accounts.length})</h2>
@@ -206,7 +206,7 @@ if (usersLayout) {
   let pending;
   let editor = document.getElementById('user-editor');
   const status = document.getElementById('editor-status');
-  const actions = [...usersLayout.querySelectorAll('[data-edit-access]')];
+  const actions = [...usersLayout.querySelectorAll('[data-edit-access],[data-open-editor]')];
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   async function showAccess(url, updateHistory) {
     pending?.abort();
@@ -215,7 +215,7 @@ if (usersLayout) {
     const selected = actions.find(link => link.search === destination.search);
     actions.forEach(link => link.toggleAttribute('data-loading', link === selected));
     const username = destination.searchParams.get('scope');
-    status.textContent = username ? 'Membuka akses ' + username + '…' : 'Memuat form…';
+    status.textContent = username ? 'Membuka akses ' + username + '…' : destination.searchParams.has('reset') ? 'Membuka reset kata sandi…' : 'Memuat form…';
     editor.inert = true;
     editor.setAttribute('aria-busy', 'true');
     try {
@@ -231,7 +231,7 @@ if (usersLayout) {
       actions.forEach(link => {
         if (link === selected) link.setAttribute('aria-current','true');
         else link.removeAttribute('aria-current');
-        link.closest('tr').classList.toggle('is-editing', link === selected);
+        link.closest('tr').classList.toggle('is-editing', link.closest('tr') === selected?.closest('tr'));
       });
       if (updateHistory && location.href !== url) history.pushState({accessEditor:true}, '', url);
       status.textContent = '';
@@ -250,7 +250,7 @@ if (usersLayout) {
     }
   }
   usersLayout.addEventListener('click', event => {
-    const link = event.target.closest('[data-edit-access],[data-close-access]');
+    const link = event.target.closest('[data-edit-access],[data-open-editor],[data-close-access]');
     if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     void showAccess(link.href, true);
