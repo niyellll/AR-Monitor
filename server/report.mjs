@@ -8,6 +8,11 @@ export function salesScope(branch, sales) {
   return code.test(branch_code) && code.test(sales_code) ? { branch_code, sales_code } : null;
 }
 
+export function areaScope(branch) {
+  const branch_code = normalizeCode(branch);
+  return code.test(branch_code) ? { branch_code, sales_code: null } : null;
+}
+
 export function validateSalesReport(input) {
   if (!input || typeof input !== 'object') return null;
   const scope = salesScope(input.branch, input.sales);

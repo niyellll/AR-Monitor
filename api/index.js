@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import {
   allowLogin, assignSalesScope, authenticate, changePassword, createAccount, endSession, listAccounts, readSalesReport, readSession, resetPassword, saveSalesReport, sessionAge, startSession,
 } from '../server/store.mjs';
-import { reportLimit, salesScope, validateSalesReport } from '../server/report.mjs';
+import { areaScope, reportLimit, salesScope, validateSalesReport } from '../server/report.mjs';
 
 const minChangedPasswordLength = 6;
 const minAdminPasswordLength = 12;
@@ -19,21 +19,26 @@ async function usersPage(res, message = '', status = 200, resetTarget = '', scop
   const assignment = accounts.find(account => account.username === scopeTarget && account.role === 'user');
   const scopeLabel = account => {
     const scope = salesScope(account.branch_code, account.sales_code);
-    return scope ? `${scope.branch_code} / ${scope.sales_code}` : 'Belum ditetapkan';
+    if (scope) return `Sales · ${scope.branch_code} / ${scope.sales_code}`;
+    const area = account.sales_code == null && areaScope(account.branch_code);
+    return area ? `Area · ${area.branch_code}` : 'Belum ditetapkan';
   };
-  const scopeFields = (branch = '', sales = '') => `
+  const scopeFields = (branch = '', sales = '', area = false) => `
+<label>Jenis akses<select name="access"><option value="sales">Sales</option><option value="area"${area ? ' selected' : ''}>Area</option></select></label>
+<p>Area dapat unggah dan terbitkan AR untuk satu cabang. Sales hanya melihat laporan untuk cabang dan SR miliknya.</p>
 <label>Kode cabang<input name="branch" value="${branch}" maxlength="32" required></label>
-<label>Kode SR<input name="sales" value="${sales}" maxlength="32" required></label>`;
+<label>Kode SR (khusus sales)<input name="sales" value="${sales}" maxlength="32"></label>`;
   const rows = accounts.map(account => `
 <tr><th scope="row">${account.username}</th><td>${account.role === 'admin' ? 'Admin' : scopeLabel(account)}</td>
 <td class="account-status">${account.must_change_password ? 'Wajib ganti kata sandi' : 'Aktif'}</td>
-<td>${account.role === 'user' ? `<a class="table-action" href="/users?reset=${encodeURIComponent(account.username)}" aria-label="Reset kata sandi ${account.username}">Reset kata sandi</a> <a class="table-action" href="/users?scope=${encodeURIComponent(account.username)}">Atur SR</a>` : '—'}</td></tr>`).join('');
-  const assigned = assignment && salesScope(assignment.branch_code, assignment.sales_code);
+<td>${account.role === 'user' ? `<a class="table-action" href="/users?reset=${encodeURIComponent(account.username)}" aria-label="Reset kata sandi ${account.username}">Reset kata sandi</a> <a class="table-action" href="/users?scope=${encodeURIComponent(account.username)}">Atur akses</a>` : '—'}</td></tr>`).join('');
+  const assigned = assignment && (salesScope(assignment.branch_code, assignment.sales_code) ||
+    (assignment.sales_code == null && areaScope(assignment.branch_code)));
   const controls = assignment ? `
 <h2>Atur akses ${assignment.username}</h2>
 <form method="post" action="/users">
 <input type="hidden" name="scopeAccount" value="${assignment.username}">
-${scopeFields(assigned?.branch_code, assigned?.sales_code)}
+${scopeFields(assigned?.branch_code, assigned?.sales_code ?? '', Boolean(assigned && assigned.sales_code == null))}
 <button>Simpan akses</button></form><p><a href="/users">Batal</a></p>` : target ? `
 <h2>Reset kata sandi</h2>
 <p>Buat kata sandi sementara untuk <strong>${target.username}</strong>. Sesi akun tersebut akan berakhir. Pengguna wajib mengganti kata sandi saat masuk kembali.</p>
@@ -84,8 +89,8 @@ form,label{display:grid}
 form{gap:10px}
 form+form{margin-top:12px}
 label{gap:4px;font-size:13px;font-weight:650}
-input,button,.table-action,.success-link{min-height:34px;padding:5px 10px;border-radius:7px;font:inherit;transition:background-color .18s,border-color .18s}
-input{width:100%;min-width:0;border:1px solid #b8cbd1;color:inherit;background:white}
+input,select,button,.table-action,.success-link{min-height:34px;padding:5px 10px;border-radius:7px;font:inherit;transition:background-color .18s,border-color .18s}
+input,select{width:100%;min-width:0;border:1px solid #b8cbd1;color:inherit;background:white}
 button,.success-link{border:1px solid #08695c;background:#08695c;color:white;font-size:13px;font-weight:650;cursor:pointer}
 button:not(:disabled):hover,.success-link:hover{border-color:#075b50;background:#075b50}
 button:disabled{cursor:wait;opacity:.8}
@@ -93,7 +98,7 @@ button.password-visibility{justify-self:start;border-color:transparent;backgroun
 button.password-visibility:hover{border-color:transparent;background:#edf5f7}
 small{color:#425d68;font-size:12px;font-weight:400}
 a{color:#155566}
-:where(input,a,button,[tabindex]):focus-visible{outline:2px solid #247b8c;outline-offset:2px}
+:where(input,select,a,button,[tabindex]):focus-visible{outline:2px solid #247b8c;outline-offset:2px}
 .message{margin:0 0 14px;padding:8px 10px;border:1px solid #d8e8eb;border-radius:7px;background:#edf5f7}
 .message[role=alert]{color:#8e2930;border-color:#f2d7da;background:#fff5f5}
 main.wide{width:min(100%,980px);align-self:start;margin-top:clamp(0px,3vh,24px)}
@@ -269,12 +274,16 @@ export default async function handler(req, res) {
       return formPage(res, 'password-saved', '', 200, account.username);
     }
     if (account.must_change_password) return redirect(res, '/password');
+    const area = account.role === 'user' && account.sales_code == null && areaScope(account.branch_code);
     if (path === '/report') {
       if (post) {
-        if (account.role !== 'admin') return res.writeHead(403).end('Khusus admin.');
+        if (account.role !== 'admin' && !area) return res.writeHead(403).end('Akun ini tidak memiliki akses terbitkan laporan.');
         const report = validateSalesReport(await reportBody(req).catch(() => null));
         if (!report) return res.writeHead(400).end('Data atau ukuran laporan tidak valid.');
-        await saveSalesReport(report);
+        if (area && (report.branch_code !== area.branch_code || !await saveSalesReport(report, token))) {
+          return res.writeHead(403).end('Akun area hanya dapat menerbitkan laporan untuk cabang yang ditetapkan.');
+        }
+        if (!area) await saveSalesReport(report);
         return res.writeHead(204).end();
       }
       const scope = account.role === 'user' && salesScope(account.branch_code, account.sales_code);
@@ -287,11 +296,13 @@ export default async function handler(req, res) {
       if (!post) return await usersPage(res, '', 200, url.searchParams.get('reset'), url.searchParams.get('scope'));
       const data = await form(req);
       const scopeAccount = data?.get('scopeAccount') ?? '';
-      const scope = salesScope(data?.get('branch'), data?.get('sales'));
+      const access = data?.get('access') ?? 'sales';
+      const scope = access === 'area' ? areaScope(data?.get('branch')) :
+        access === 'sales' ? salesScope(data?.get('branch'), data?.get('sales')) : null;
       if (scopeAccount) {
-        if (!userPattern.test(scopeAccount) || !scope) return await usersPage(res, 'Masukkan kode cabang dan SR yang valid.', 400, '', scopeAccount);
-        if (!await assignSalesScope(scopeAccount, scope)) return await usersPage(res, 'Akun sales tidak ditemukan.', 404);
-        return await usersPage(res, 'Akses SR tersimpan. Sesi lama telah diakhiri.');
+        if (!userPattern.test(scopeAccount) || !scope) return await usersPage(res, 'Masukkan kode cabang yang valid dan kode SR untuk akun sales.', 400, '', scopeAccount);
+        if (!await assignSalesScope(scopeAccount, scope)) return await usersPage(res, 'Akun pengguna tidak ditemukan.', 404);
+        return await usersPage(res, 'Akses tersimpan. Sesi lama telah diakhiri.');
       }
       const reset = data?.get('reset') ?? '';
       const username = reset || data?.get('username')?.trim().toLowerCase() || '';
@@ -305,7 +316,7 @@ export default async function handler(req, res) {
         if (!await resetPassword(username, password)) return await usersPage(res, 'Akun pengguna untuk reset tidak ditemukan.', 404);
         return await usersPage(res, 'Kata sandi sementara berhasil disimpan. Sesi sebelumnya sudah berakhir.');
       }
-      if (!scope) return await usersPage(res, 'Masukkan kode cabang dan SR yang valid.', 400);
+      if (!scope) return await usersPage(res, 'Masukkan kode cabang yang valid dan kode SR untuk akun sales.', 400);
       if (!await createAccount(username, password, scope)) return await usersPage(res, 'Nama pengguna sudah digunakan.', 409);
       return await usersPage(res, 'Pengguna berhasil ditambahkan.');
     }
@@ -313,7 +324,7 @@ export default async function handler(req, res) {
     const html = (await readFile(dashboard, 'utf8'))
       .replace('src="gpp-logo.png"', 'src="/gpp-logo.png"')
       .replace('href="gpp-logo.png"', 'href="/gpp-logo.png"')
-      .replace('<!-- account-nav -->', `<span hidden id="ar-account-mode" data-mode="${account.role === 'admin' ? 'admin' : 'sales'}"></span><details class="account-menu"><summary>Akun</summary><nav class="account-nav" aria-label="Akun"><a class="btn" href="/password">Ubah kata sandi</a>${account.role === 'admin' ? '<a class="btn" href="/users">Kelola pengguna</a>' : ''}<form method="post" action="/logout"><button class="btn danger">Keluar</button></form></nav></details>`);
+      .replace('<!-- account-nav -->', `<span hidden id="ar-account-mode" data-mode="${account.role === 'admin' ? 'admin' : area ? 'area' : 'sales'}" data-branch="${area ? area.branch_code : ''}"></span><details class="account-menu"><summary>Akun</summary><nav class="account-nav" aria-label="Akun"><a class="btn" href="/password">Ubah kata sandi</a>${account.role === 'admin' ? '<a class="btn" href="/users">Kelola pengguna</a>' : ''}<form method="post" action="/logout"><button class="btn danger">Keluar</button></form></nav></details>`);
     return res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html);
   } catch (error) {
     console.error('AR Monitor request failed', error.code ?? error.name);

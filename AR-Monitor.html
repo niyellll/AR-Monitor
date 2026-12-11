@@ -792,7 +792,7 @@ function setData(rows, name, info) {
   data = rows;
   byId('source').textContent = name;
   byId('source').title = name;
-  options(branch, rows.map(row => row.CABANG));
+  options(branch, areaBranch ? [areaBranch] : rows.map(row => row.CABANG));
   updateSales();
   message(info);
 }
@@ -1016,7 +1016,9 @@ byId('file').addEventListener('change', async event => {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (bytes[0] !== 80 || bytes[1] !== 75) throw Error('File bukan workbook .xlsx yang valid.');
     message('Membaca file Excel…');
-    const rows = await importWorkbook(bytes);
+    const imported = await importWorkbook(bytes);
+    const rows = areaBranch ? imported.filter(row => key(row.CABANG) === key(areaBranch)) : imported;
+    if (areaBranch && !rows.length) throw Error(`Tidak ada baris untuk cabang ${areaBranch}.`);
     shown = 200;
     setData(rows,file.name,format.format(rows.length) + ' baris berhasil dimuat. Pilih cabang dan kode salesman.');
   } catch(error) {
@@ -1087,9 +1089,16 @@ function setupReportPublisher() {
   });
 }
 
-const accountMode = byId('ar-account-mode')?.dataset.mode;
+const accountConfig = byId('ar-account-mode')?.dataset;
+const accountMode = accountConfig?.mode;
+const areaBranch = accountMode === 'area' ? accountConfig.branch : '';
 if (accountMode === 'sales') void loadAssignedReport();
-else {
+else if (areaBranch) {
+  byId('demo').hidden = true;
+  branch.disabled = true;
+  setData([], '', `Akun area cabang ${areaBranch}. Unggah Excel, lalu pilih SR untuk menerbitkan laporan.`);
+  setupReportPublisher();
+} else {
   reset();
   if (accountMode === 'admin') setupReportPublisher();
 }

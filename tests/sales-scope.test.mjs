@@ -46,6 +46,20 @@ test('sales sessions can read only their assigned branch and SR', async t => {
     assert.deepEqual(rows.map(row=>row.CUSTNAME),[name]);
     assert.equal(rows[0].INVOICE,'000123');
   }
+  const setArea = (cookie, username, branch) => request('/users', cookie,
+    new URLSearchParams({ scopeAccount: username, access: 'area', branch }));
+  assert.equal((await setArea(a, 'sales-a', '010')).status, 403);
+  assert.equal((await setArea(admin, 'user123', '010')).status, 200);
+  assert.equal((await request('/report', old)).status, 303);
+  const area = await login('user123', 'user123');
+  const page = await request('/', area);
+  assert.match(await page.text(), /data-mode="area" data-branch="010"/);
+  assert.equal((await request('/users', area)).status, 403);
+  assert.equal((await request('/report', area, {branch:'020',sales:'SRA',rows:[row('020','SRA','wrong area')]})).status, 403);
+  assert.equal((await request('/report', area, {branch:'010',sales:'SRA',rows:[row('020','SRA','wrong rows')]})).status, 400);
+  assert.equal((await request('/report', area, {branch:'010',sales:'SRA',rows:[row('010','SRA','Area update')]})).status, 204);
+  assert.deepEqual((await (await request('/report', a)).json()).map(row=>row.CUSTNAME), ['Area update']);
+  assert.deepEqual((await (await request('/report', b)).json()).map(row=>row.CUSTNAME), ['Private B']);
   assert.equal((await request('/users',admin,new URLSearchParams({scopeAccount:'sales-a',branch:'010',sales:'SRB'}))).status,200);
   assert.equal((await request('/report',a)).status,303);
   const reassigned=await login('sales-a','test-unique-passphrase');

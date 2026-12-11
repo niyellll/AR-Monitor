@@ -210,11 +210,28 @@ export async function readSalesReport(account, token) {
   return demoReports.get(JSON.stringify([account.branch_code, account.sales_code])) ?? [];
 }
 
-export async function saveSalesReport(report) {
+export async function saveSalesReport(report, areaToken) {
   const {branch_code, sales_code, rows} = report;
-  if (database) await database.query(`
-    insert into ar_monitor.sales_reports (branch_code,sales_code,rows) values ($1,$2,$3::jsonb)
-    on conflict (branch_code,sales_code) do update set rows=excluded.rows, updated_at=now()
-  `, [branch_code,sales_code,JSON.stringify(rows)]);
-  else demoReports.set(JSON.stringify([branch_code,sales_code]),rows);
+  if (database) {
+    const params = [branch_code, sales_code, JSON.stringify(rows)];
+    const source = areaToken ? `
+      select $1, $2, $3::jsonb
+        from ar_monitor.sessions s join ar_monitor.accounts a using (username)
+       where s.token_hash = $4 and s.expires_at > now() and a.role = 'user'
+         and not a.must_change_password and a.sales_code is null and a.branch_code = $1
+       for share of a` : 'values ($1,$2,$3::jsonb)';
+    if (areaToken) params.push(digest(areaToken));
+    const result = await database.query(`
+      insert into ar_monitor.sales_reports (branch_code,sales_code,rows) ${source}
+      on conflict (branch_code,sales_code) do update set rows=excluded.rows, updated_at=now()
+    `, params);
+    return result.rowCount === 1;
+  }
+  if (areaToken) {
+    const account = await readSession(areaToken);
+    if (account?.role !== 'user' || account.must_change_password ||
+        account.sales_code != null || account.branch_code !== branch_code) return false;
+  }
+  demoReports.set(JSON.stringify([branch_code,sales_code]),rows);
+  return true;
 }

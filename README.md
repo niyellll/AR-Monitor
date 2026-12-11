@@ -35,6 +35,6 @@ Produksi membutuhkan `AR_DATABASE_URL` dengan akses ke skema PostgreSQL `ar_moni
 
 ## Akses per sales
 
-Di **Kelola pengguna**, admin mengisi kode cabang dan kode SR saat membuat akun, atau memakai **Atur SR** untuk akun lama. Akun lama tanpa penetapan akses tidak menerima data. Setelah unggah Excel, admin memilih cabang dan SR, lalu menekan **Terbitkan laporan SR ini** untuk mengganti snapshot pasangan tersebut. Sales melihat dan mengekspor snapshot miliknya. Laporan cabang atau SR lain tidak dikirim oleh endpoint pengguna. Batas snapshot per pasangan adalah 3 MB. Pencatatan pembayaran interaktif tetap berlaku di halaman yang sedang dibuka.
+Di **Kelola pengguna → Atur akses**, admin memilih **Area** dan kode cabang untuk akun area, atau **Sales** dengan kode cabang dan SR untuk akun sales. Akun lama tanpa penetapan akses menunggu pengaturan admin. Akun area dapat mengunggah Excel dan menerbitkan laporan hanya untuk cabangnya. Setelah unggah Excel, admin atau akun area memilih SR, lalu menekan **Terbitkan laporan SR ini** untuk mengganti snapshot pasangan tersebut. Sales melihat dan mengekspor snapshot miliknya. Laporan cabang atau SR lain tidak dikirim oleh endpoint pengguna. Batas snapshot per pasangan adalah 3 MB. Pencatatan pembayaran interaktif tetap berlaku di halaman yang sedang dibuka.
 
 Kolom `invoice` pada workbook disalin sebagai nomor faktur. Jika nama sales kosong, aplikasi memakai nama yang konsisten dari kode cabang dan SR yang sama dalam file, atau menampilkan kode SR. Workbook lama tanpa nomor faktur tetap bisa dibuka.
