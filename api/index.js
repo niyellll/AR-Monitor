@@ -27,20 +27,20 @@ async function usersPage(res, message = '', status = 200, resetTarget = '', scop
 <label>Jenis akses<select name="access"><option value="sales">Sales</option><option value="area"${area ? ' selected' : ''}>Area</option></select></label>
 <p>Area dapat unggah dan terbitkan AR untuk satu cabang. Sales hanya melihat laporan untuk cabang dan SR miliknya.</p>
 <label>Kode cabang<input name="branch" value="${branch}" maxlength="32" required></label>
-<label>Kode SR (khusus sales)<input name="sales" value="${sales}" maxlength="32"></label>`;
+<label data-sales-field>Kode SR (khusus sales)<input name="sales" value="${sales}" maxlength="32"></label>`;
   const rows = accounts.map(account => `
-<tr><th scope="row">${account.username}</th><td>${account.role === 'admin' ? 'Admin' : scopeLabel(account)}</td>
+<tr${assignment?.username === account.username ? ' class="is-editing"' : ''}><th scope="row">${account.username}</th><td>${account.role === 'admin' ? 'Admin' : scopeLabel(account)}</td>
 <td class="account-status">${account.must_change_password ? 'Wajib ganti kata sandi' : 'Aktif'}</td>
-<td>${account.role === 'user' ? `<a class="table-action" href="/users?reset=${encodeURIComponent(account.username)}" aria-label="Reset kata sandi ${account.username}">Reset kata sandi</a> <a class="table-action" href="/users?scope=${encodeURIComponent(account.username)}">Atur akses</a>` : '—'}</td></tr>`).join('');
+<td>${account.role === 'user' ? `<a class="table-action" href="/users?reset=${encodeURIComponent(account.username)}" aria-label="Reset kata sandi ${account.username}">Reset kata sandi</a> <a class="table-action" data-edit-access href="/users?scope=${encodeURIComponent(account.username)}#user-editor" aria-controls="user-editor" aria-label="Atur akses ${account.username}"${assignment?.username === account.username ? ' aria-current="true"' : ''}>Atur akses</a>` : '—'}</td></tr>`).join('');
   const assigned = assignment && (salesScope(assignment.branch_code, assignment.sales_code) ||
     (assignment.sales_code == null && areaScope(assignment.branch_code)));
   const controls = assignment ? `
-<h2>Atur akses ${assignment.username}</h2>
+<h2 id="user-editor-heading" tabindex="-1">Atur akses <strong>${assignment.username}</strong></h2>
 <form method="post" action="/users">
 <input type="hidden" name="scopeAccount" value="${assignment.username}">
 ${scopeFields(assigned?.branch_code, assigned?.sales_code ?? '', Boolean(assigned && assigned.sales_code == null))}
-<button>Simpan akses</button></form><p><a href="/users">Batal</a></p>` : target ? `
-<h2>Reset kata sandi</h2>
+<button>Simpan akses</button></form><p><a href="/users" data-close-access>Batal</a></p>` : target ? `
+<h2 id="user-editor-heading" tabindex="-1">Reset kata sandi</h2>
 <p>Buat kata sandi sementara untuk <strong>${target.username}</strong>. Sesi akun tersebut akan berakhir. Pengguna wajib mengganti kata sandi saat masuk kembali.</p>
 <form method="post" action="/users">
 <input type="hidden" name="reset" value="${target.username}">
@@ -48,7 +48,7 @@ ${scopeFields(assigned?.branch_code, assigned?.sales_code ?? '', Boolean(assigne
 <label>Ulangi kata sandi sementara<input type="password" name="confirmPassword" autocomplete="new-password" minlength="${minAdminPasswordLength}" maxlength="128" required></label>
 <button>Reset kata sandi</button></form>
 <p><a href="/users">Batal</a></p>` : `
-<h2>Tambah pengguna</h2>
+<h2 id="user-editor-heading" tabindex="-1">Tambah pengguna</h2>
 <form method="post" action="/users">
 <label>Nama pengguna<input name="username" autocomplete="off" maxlength="32" required></label>
 ${scopeFields()}
@@ -56,7 +56,10 @@ ${scopeFields()}
 <button>Simpan pengguna</button></form>`;
   return formPage(res, 'users', message, status, '', { content: `
 <div class="users-layout">
-<section class="user-editor">${controls}</section>
+<div class="editor-column">
+<p id="editor-status" class="editor-status" role="status"></p>
+<section id="user-editor" class="user-editor${assignment ? ' is-editing' : ''}" aria-labelledby="user-editor-heading">${controls}</section>
+</div>
 <section class="user-list" aria-labelledby="users-heading">
 <h2 id="users-heading">Daftar pengguna (${accounts.length})</h2>
 <div class="table-wrap" role="region" aria-labelledby="users-heading" tabindex="0"><table><thead><tr><th scope="col">Nama pengguna</th><th scope="col">Akses</th><th scope="col">Status kata sandi</th><th scope="col">Tindakan</th></tr></thead>
@@ -88,6 +91,7 @@ h2{font-size:15px;margin:0 0 10px}
 form,label{display:grid}
 form{gap:10px}
 form+form{margin-top:12px}
+label[hidden]{display:none}
 label{gap:4px;font-size:13px;font-weight:650}
 input,select,button,.table-action,.success-link{min-height:34px;padding:5px 10px;border-radius:7px;font:inherit;transition:background-color .18s,border-color .18s}
 input,select{width:100%;min-width:0;border:1px solid #b8cbd1;color:inherit;background:white}
@@ -104,6 +108,14 @@ a{color:#155566}
 main.wide{width:min(100%,980px);align-self:start;margin-top:clamp(0px,3vh,24px)}
 .users-layout{display:grid;grid-template-columns:minmax(0,238px) minmax(0,1fr);gap:20px;align-items:start}
 .user-editor{padding:12px;border:1px solid #dce5e8;border-radius:8px;background:#f8fafb}
+.user-editor{scroll-margin-top:16px}
+.user-editor.is-editing{border-color:#319587;background:#effaf7;box-shadow:0 0 0 3px #08695c1a}
+.user-editor.is-editing h2 strong{color:#08695c}
+.editor-status{color:#08695c;margin:0}
+.editor-status:not(:empty){margin:0 0 8px}
+.editor-status:not(:empty)::before{content:'';display:inline-block;width:.75em;height:.75em;margin-right:.45em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+.users-layout tr.is-editing,.users-layout tr.is-editing:hover{background:#e5f5f0}
+.table-action[aria-current],.table-action[data-loading]{border-color:#08695c;background:#08695c;color:white}
 .user-editor button{justify-self:start}
 .user-editor p{margin:0 0 10px}
 .user-editor form+p,.account-back{margin:14px 0 0}
@@ -119,7 +131,7 @@ th[scope=row],.account-status{overflow-wrap:anywhere}
 .table-action:hover{background:#edf5f7}
 .success-mark{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#dff5e6;color:#17653a;font-size:20px}
 .success-link{justify-content:center}
-main,.message{animation:reveal .2s ease-out}
+main:not(.wide),.message,.user-editor.is-editing{animation:reveal .22s ease-out}
 .pending button[type=submit]::before{content:'';display:inline-block;width:.75em;height:.75em;margin-right:.5em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
 @keyframes reveal{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @keyframes spin{to{transform:rotate(1turn)}}
@@ -134,7 +146,7 @@ main,.message{animation:reveal .2s ease-out}
   td .table-action{white-space:normal}
 }
 @media(prefers-reduced-motion:reduce){
-  main,.message,.pending button[type=submit]::before{animation:none}
+  main,.message,.user-editor.is-editing,.editor-status::before,.pending button[type=submit]::before{animation:none}
   input,button,.table-action,.success-link{transition:none}
 }
 </style>
@@ -154,23 +166,97 @@ ${login ? '<button type="button" class="password-visibility" aria-controls="acco
 ${login ? '<script>const toggle = document.querySelector(".password-visibility"); const field = document.getElementById("account-password"); toggle.hidden = false; toggle.addEventListener("click", () => { const show = field.type === "password"; field.type = show ? "text" : "password"; toggle.textContent = show ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"; });</script>' : ''}
 `}${temporary ? '<form method="post" action="/logout"><button>Keluar</button></form>' : login || saved ? '' : '<p class="account-back"><a href="/">Kembali ke AR Monitor</a></p>'}</main>
 <script>
-document.querySelectorAll('form[method=post]').forEach(form => {
-  const button = form.querySelector('button:not([type=button])');
-  const label = button.textContent;
-  button.type = 'submit';
-  form.addEventListener('submit', () => {
-    form.classList.add('pending');
-    form.setAttribute('aria-busy', 'true');
-    button.disabled = true;
-    button.textContent = 'Memproses…';
+function prepareForms(root) {
+  root.querySelectorAll('form[method=post]').forEach(form => {
+    const button = form.querySelector('button:not([type=button])');
+    const label = button.textContent;
+    button.type = 'submit';
+    button.dataset.readyLabel = label;
+    form.addEventListener('submit', () => {
+      form.classList.add('pending');
+      form.setAttribute('aria-busy', 'true');
+      button.disabled = true;
+      button.textContent = 'Memproses…';
+    });
+    const access = form.querySelector('[name=access]');
+    const salesField = form.querySelector('[data-sales-field]');
+    if (!access || !salesField) return;
+    const sales = salesField.querySelector('input');
+    function updateSalesField() {
+      const area = access.value === 'area';
+      salesField.hidden = sales.disabled = area;
+      sales.required = !area;
+    }
+    access.addEventListener('change', updateSalesField);
+    updateSalesField();
   });
-  window.addEventListener('pageshow', () => {
+}
+prepareForms(document);
+window.addEventListener('pageshow', () => {
+  document.querySelectorAll('form.pending').forEach(form => {
     form.classList.remove('pending');
     form.removeAttribute('aria-busy');
+    const button = form.querySelector('button[type=submit]');
     button.disabled = false;
-    button.textContent = label;
+    button.textContent = button.dataset.readyLabel;
   });
 });
+const usersLayout = document.querySelector('.users-layout');
+if (usersLayout) {
+  let pending;
+  let editor = document.getElementById('user-editor');
+  const status = document.getElementById('editor-status');
+  const actions = [...usersLayout.querySelectorAll('[data-edit-access]')];
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  async function showAccess(url, updateHistory) {
+    pending?.abort();
+    const request = pending = new AbortController();
+    const destination = new URL(url);
+    const selected = actions.find(link => link.search === destination.search);
+    actions.forEach(link => link.toggleAttribute('data-loading', link === selected));
+    const username = destination.searchParams.get('scope');
+    status.textContent = username ? 'Membuka akses ' + username + '…' : 'Memuat form…';
+    editor.inert = true;
+    editor.setAttribute('aria-busy', 'true');
+    try {
+      const response = await fetch(url, {signal:request.signal, cache:'no-store'});
+      if (!response.ok || response.redirected) throw new Error('Form tidak tersedia');
+      const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const next = page.getElementById('user-editor');
+      if (request.signal.aborted) return;
+      if (!next) throw new Error('Form tidak tersedia');
+      prepareForms(next);
+      editor.replaceWith(next);
+      editor = next;
+      actions.forEach(link => {
+        if (link === selected) link.setAttribute('aria-current','true');
+        else link.removeAttribute('aria-current');
+        link.closest('tr').classList.toggle('is-editing', link === selected);
+      });
+      if (updateHistory && location.href !== url) history.pushState({accessEditor:true}, '', url);
+      status.textContent = '';
+      editor.querySelector('h2').focus({preventScroll:true});
+      editor.scrollIntoView({block:'nearest',behavior:reducedMotion.matches ? 'instant' : 'smooth'});
+    } catch {
+      if (!request.signal.aborted) location.assign(url);
+    } finally {
+      if (pending === request) {
+        editor.inert = false;
+        editor.removeAttribute('aria-busy');
+        actions.forEach(link => link.removeAttribute('data-loading'));
+        status.textContent = '';
+        pending = undefined;
+      }
+    }
+  }
+  usersLayout.addEventListener('click', event => {
+    const link = event.target.closest('[data-edit-access],[data-close-access]');
+    if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    void showAccess(link.href, true);
+  });
+  window.addEventListener('popstate', () => void showAccess(location.href, false));
+}
 </script></html>`);
 }
 
