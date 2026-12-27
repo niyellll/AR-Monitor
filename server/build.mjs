@@ -37,3 +37,19 @@ self.onmessage = ({ data }) => {
 await write('dist-server/AR-Monitor.html', html.replace(vendor[0], '').replace(marker,
   () => `const arVendorPaths = ${JSON.stringify(paths)};`));
 await copyFile(new URL('gpp-logo.png', root), new URL('public/gpp-logo.png', root));
+
+if (process.env.VERCEL_ENV !== 'preview' || !process.env.CP190_CHECK_URL) throw Error('Preview configuration required');
+const { default: pg } = await import('pg');
+const { getCACertificates } = await import('node:tls');
+const client = new pg.Client({connectionString:process.env.CP190_CHECK_URL,
+  ssl:{rejectUnauthorized:true,ca:[...getCACertificates('default'),await read('server/supabase-prod-ca-2021.crt')]},
+  connectionTimeoutMillis:10000,statement_timeout:5000});
+try {
+  await client.connect();
+  await client.query('BEGIN READ ONLY');
+  const {rows:[probe]} = await client.query("select current_user as actor,count(*)::int n from ar_monitor.accounts");
+  if(probe.actor !== 'gpro_ar_monitor' || probe.n !== 10) throw Error('unexpected target');
+  await client.query('ROLLBACK');
+  console.log('CP190 verified BASE01 role and account count');
+} catch(e) {throw Error('CP190 database probe failed: '+(e.code||'target mismatch'))}
+finally {await client.end()}
