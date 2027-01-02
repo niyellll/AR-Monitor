@@ -150,7 +150,7 @@ main:not(.wide),.message,.user-editor.is-editing{animation:reveal .22s ease-out}
   main,.message,.user-editor.is-editing,.editor-status::before,.pending button[type=submit]::before{animation:none}
   input,button,.table-action,.success-link{transition:none}
 }
-body,input,button,select{font-family:"Plus Jakarta Sans",Arial,sans-serif}body{background:#f5f9fd;color:#151515}main{border-radius:16px;border-color:#ebeef3;box-shadow:0 6px 25px #07366e0e;padding:clamp(18px,3vw,32px)}.account-heading{border-bottom:1px solid #d8e8f5;padding-bottom:16px}input,select,button,.table-action,.success-link{border-radius:9px}button,.success-link,button:not(:disabled):hover,.table-action[aria-current],.table-action[data-loading]{border-color:#07549b;background:#07549b}input:focus,select:focus{outline-color:#07549b}
+body,input,button,select{font-family:"Plus Jakarta Sans",Arial,sans-serif}body{background:#f2f6f7;color:#163137}main{border-radius:16px;border-color:#dce7e9;box-shadow:0 6px 25px #143b430e;padding:clamp(18px,3vw,32px)}.account-heading{border-bottom:1px solid #dce7e9;padding-bottom:16px}input,select,button,.table-action,.success-link{border-radius:9px}button,.success-link,button:not(:disabled):hover,.table-action[aria-current],.table-action[data-loading]{border-color:#08695c;background:#08695c}input:focus,select:focus{outline-color:#08695c}
 </style>
 <main${users ? ' class="wide"' : ''}><header class="account-heading"><img src="/gpp-logo.png" width="56" height="31" alt="GPP">${saved ? '<span class="success-mark" aria-hidden="true">✓</span>' : ''}<h1>${title}</h1></header>
 ${message ? `<p class="message" role="${status >= 400 ? 'alert' : 'status'}">${message}</p>` : ''}
