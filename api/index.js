@@ -81,6 +81,7 @@ function formPage(res, page, message = '', status = 200, username = '', { conten
 <html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title} · GPP</title><link rel="icon" href="/gpp-logo.png">
 <style>
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
 *{box-sizing:border-box}
 body{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;min-height:100dvh;margin:0;padding:16px;background:#f3f6f8;color:#143740;font:14px/1.45 system-ui,sans-serif}
 main{width:min(100%,400px);padding:24px;border:1px solid #dce5e8;border-radius:12px;background:white;box-shadow:0 4px 18px #1437400c}
@@ -149,6 +150,7 @@ main:not(.wide),.message,.user-editor.is-editing{animation:reveal .22s ease-out}
   main,.message,.user-editor.is-editing,.editor-status::before,.pending button[type=submit]::before{animation:none}
   input,button,.table-action,.success-link{transition:none}
 }
+body,input,button,select{font-family:"Plus Jakarta Sans",Arial,sans-serif}body{background:#f5f9fd;color:#151515}main{border-radius:16px;border-color:#ebeef3;box-shadow:0 6px 25px #07366e0e;padding:clamp(18px,3vw,32px)}.account-heading{border-bottom:1px solid #d8e8f5;padding-bottom:16px}input,select,button,.table-action,.success-link{border-radius:9px}button,.success-link,button:not(:disabled):hover,.table-action[aria-current],.table-action[data-loading]{border-color:#07549b;background:#07549b}input:focus,select:focus{outline-color:#07549b}
 </style>
 <main${users ? ' class="wide"' : ''}><header class="account-heading"><img src="/gpp-logo.png" width="56" height="31" alt="GPP">${saved ? '<span class="success-mark" aria-hidden="true">✓</span>' : ''}<h1>${title}</h1></header>
 ${message ? `<p class="message" role="${status >= 400 ? 'alert' : 'status'}">${message}</p>` : ''}

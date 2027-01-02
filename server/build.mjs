@@ -4,7 +4,14 @@ import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 const root = new URL('../', import.meta.url);
 const read = name => readFile(new URL(name, root), 'utf8');
 const write = (name, data) => writeFile(new URL(name, root), data);
-const html = await read('AR-Monitor.html');
+const theme = await read('server/ops.css');
+const tools = await read('server/ops.js');
+const html = (await read('AR-Monitor.html'))
+  .replace('</head>', () => '<style>' + theme + '</style></head>')
+  .replace(' AR Monitor</a>', ' <span><strong>AR Monitor</strong><small>Piutang salesman</small></span></a>')
+  .replace('</header>', '<nav class="ops-nav" aria-label="Navigasi laporan"><a href="#ringkasan" aria-current="page"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg>Dashboard</a><a href="#filter"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>Filter laporan</a><a href="#prioritas"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"><path d="M5 21V4h15l-4 5 4 5H5"/></svg>Prioritas penagihan</a><a href="#daftar-piutang"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"><path d="M4 4h16v16H4z M4 9h16M4 14h16M10 9v11"/></svg>Daftar piutang</a></nav></header>')
+  .replace('<section class="section"><div class="heading"><h2>Prioritas', '<section class="section" id="prioritas"><div class="heading"><h2>Prioritas')
+  .replace(/<\/body>\s*<\/html>\s*$/, () => '<script>' + tools + '</script></body></html>');
 const vendor = html.match(/<script id="ar-vendors">([\s\S]*?)<\/script>/);
 const pdfStart = vendor?.[1].indexOf('/** @license\n *\n * jsPDF -');
 const parser = html.match(/\/\/ BEGIN WORKBOOK PARSER\n([\s\S]*?)\/\/ END WORKBOOK PARSER/);
